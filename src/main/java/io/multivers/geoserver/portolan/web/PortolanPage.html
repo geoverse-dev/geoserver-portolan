@@ -3,6 +3,51 @@
     <wicket:extend>
       <form wicket:id="form">
         <p wicket:id="hint"></p>
+        <style>
+          .portolan-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin:12px 0; }
+          .portolan-card { border:1px solid #ccd5df; border-radius:6px; padding:12px; background:#fff; min-height:82px; }
+          .portolan-card a { font-weight:600; }
+          .portolan-muted { color:#5e6b78; font-size:90%; overflow-wrap:anywhere; }
+          .portolan-detail { display:grid; grid-template-columns:minmax(0,2fr) minmax(260px,1fr); gap:18px; }
+          .portolan-error { color:#a12622; }
+        </style>
+        <fieldset>
+          <legend>Federated catalog browser</legend>
+          <div class="portolan-grid">
+            <div class="portolan-card" wicket:id="sources">
+              <a wicket:id="openSource"><span wicket:id="sourceName"></span></a>
+              <div class="portolan-muted" wicket:id="sourceType"></div>
+              <div class="portolan-muted" wicket:id="sourceUrl"></div>
+            </div>
+          </div>
+          <details>
+            <summary>Add a catalog source</summary>
+            <p><label>ID<br /><input wicket:id="newSourceId" type="text" /></label></p>
+            <p><label>Name<br /><input wicket:id="newSourceName" type="text" /></label></p>
+            <p><label>Root URL<br /><input wicket:id="newSourceUrl" type="text" size="80" /></label></p>
+            <p><label>Type<br /><select wicket:id="newSourceType"></select></label></p>
+            <button wicket:id="addSource" type="submit">Add source</button>
+          </details>
+          <div class="portolan-detail">
+            <div>
+              <h2 wicket:id="browserTitle"></h2>
+              <p wicket:id="browserDescription"></p>
+            </div>
+            <pre wicket:id="browserMetadata"></pre>
+          </div>
+          <p class="portolan-error" wicket:id="browserError"></p>
+          <p class="portolan-muted">Selected document: <span wicket:id="selectedDocument"></span></p>
+          <div class="portolan-grid">
+            <div class="portolan-card" wicket:id="browserChildren">
+              <a wicket:id="openChild"><span wicket:id="childTitle"></span></a>
+              <div class="portolan-muted" wicket:id="childRelation"></div>
+            </div>
+          </div>
+          <p>
+            <button wicket:id="planCurrent" type="submit">Preview selected document plan</button>
+            <button wicket:id="provisionCurrent" type="submit">Provision selected document</button>
+          </p>
+        </fieldset>
         <fieldset>
           <legend>Store readiness</legend>
           <pre wicket:id="readiness"></pre>

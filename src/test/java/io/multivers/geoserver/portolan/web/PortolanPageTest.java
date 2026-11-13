@@ -11,6 +11,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.multivers.geoserver.portolan.PortolanGeoParquetStore;
+import io.multivers.geoserver.portolan.PortolanBrowserDocument;
+import io.multivers.geoserver.portolan.PortolanDocumentKind;
+import io.multivers.geoserver.portolan.PortolanDocumentMetadata;
 import io.multivers.geoserver.portolan.PortolanPlanAction;
 import io.multivers.geoserver.portolan.PortolanProvisionResult;
 import io.multivers.geoserver.portolan.PortolanPublicationEntry;
@@ -85,6 +88,32 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         assertTrue(rendered.contains("roads: created\ntiles: skipped"));
         assertTrue(rendered.contains("Default style results:"));
         assertTrue(rendered.contains("roads / roads: IMPORTED (demo__roads__default)"));
+    }
+
+    @Test
+    public void rendersCompactBrowserMetadataWithoutDatasetPreview() {
+        String rendered = PortolanPage.renderMetadata(new PortolanBrowserDocument(
+                URI.create("https://example.test/collection.json"),
+                PortolanDocumentKind.COLLECTION,
+                "roads",
+                "Roads",
+                "Road network",
+                List.of(),
+                new PortolanDocumentMetadata(
+                        "ODbL-1.0",
+                        List.of("Provider A"),
+                        List.of("roads"),
+                        List.of(-1d, -2d, 3d, 4d),
+                        "2020-01-01T00:00:00Z",
+                        "2026-01-01T00:00:00Z",
+                        URI.create("https://example.test/thumb.png"),
+                        List.of(),
+                        "{}")));
+
+        assertTrue(rendered.contains("License: ODbL-1.0"));
+        assertTrue(rendered.contains("Providers: Provider A"));
+        assertTrue(rendered.contains("BBOX: [-1.0, -2.0, 3.0, 4.0]"));
+        assertTrue(rendered.contains("Assets: 0"));
     }
 
     @Test
