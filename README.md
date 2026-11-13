@@ -5,8 +5,10 @@ Native Portolan catalog integration for GeoServer.
 `geoserver-portolan` allows GeoServer to understand a Portolan catalog. It
 provisions native GeoServer catalog objects from its contents.
 
-The module adds a Web UI page and reads a Portolan registry through
-`portolan-java`. It builds a publication plan and creates native GeoServer
+The module adds a compact federated catalog browser to the Web UI. A clean
+installation includes the official Portolan Registry and the Geomermaids STAC
+catalog, while administrators can persist additional sources in the GeoServer
+data directory. It builds a publication plan and creates native GeoServer
 objects for GeoParquet, COG, and PMTiles assets. GeoServer Cloud uses its
 Parquetry `Parquet` store when available. Vanilla GeoServer uses the classic
 `GeoParquet` store.
@@ -18,6 +20,11 @@ to those assets. This option is off by default. It becomes available when
 GeoServer provides the matching `gs-mbstyle` extension.
 
 The module uses `portolan-java` to implement Portolan semantics and delegates actual geospatial data access to existing GeoServer/GeoTools stores.
+
+Browsing is progressive and metadata-only: it shows catalog and collection
+cards, descriptions, declared thumbnails, providers, licenses, extents,
+keywords and assets. It does not download datasets, render a map, inspect the
+first rows or profile a Parquet schema.
 
 ## Important distinction
 

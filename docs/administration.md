@@ -2,6 +2,30 @@
 
 The extension adds Portolan to the GeoServer Utilities menu. The item is visible only to authenticated users.
 
+## Browse federated sources
+
+A new installation exposes two enabled sources: **Portolan Registry** and
+**Geomermaids catalogs**. Select a source card and follow its catalog and
+collection cards. Navigation reads only STAC/Portolan JSON. Dataset assets are
+not opened until an administrator explicitly provisions a plan.
+
+Collection details intentionally remain compact: description, declared
+thumbnail URL, providers, license, keywords, spatial and temporal extent, and
+asset count. The page does not provide a feature map, first-row preview,
+record pagination or exhaustive Parquet schema.
+
+Custom sources are stored atomically in
+`<GEOSERVER_DATA_DIR>/portolan/sources.properties`. The source repository API
+supports add, edit, enable, disable and delete. Built-in sources may be
+disabled but cannot be deleted or repointed. Source IDs use lowercase letters,
+digits, dots, dashes and underscores; remote URLs must use HTTP or HTTPS.
+
+By default, interactive remote navigation rejects loopback, link-local and
+private-network destinations. A laboratory instance that deliberately serves
+local catalogs can start Java with
+`-DGEOSERVER_PORTOLAN_ALLOW_PRIVATE_NETWORKS=true`. Do not enable this option
+on an Internet-facing deployment.
+
 ## Open a registry catalog
 
 1. Sign in to the GeoServer Web UI.
@@ -77,6 +101,11 @@ default style. Logs omit URL credentials and query strings.
 ## Preview a plan
 
 Select **Preview selected catalog plan** before provisioning. The preview does not change the GeoServer catalog.
+
+The federated browser also offers **Preview selected document plan** for the
+currently selected catalog or collection. Planning a collection scopes the
+result to that collection. Provisioning always recomputes the plan immediately
+before changing GeoServer.
 
 Each entry shows the collection, store, layer, asset format, and planned action:
 

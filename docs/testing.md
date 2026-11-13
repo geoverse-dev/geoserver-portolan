@@ -22,13 +22,17 @@ Parquetry reader is not part of the GeoServer extension runtime.
 
 Use a GeoServer checkout whose version matches the parent version in `pom.xml`.
 The current module uses GeoServer `3.1.0-SNAPSHOT`.
+GeoServer 3.1 requires Maven 3.9 or newer. Set `MVN` when the system Maven is
+older.
 
 ## Run the tests
 
 From this repository, provide the GeoServer source directory:
 
 ```bash
-GEOSERVER_SRC=/path/to/geoserver make test
+GEOSERVER_SRC=/path/to/geoserver \
+  MVN=/path/to/maven-3.9/bin/mvn \
+  make test
 ```
 
 The Make target copies the module under `src/community` temporarily. Maven can then resolve the GeoServer community parent.
@@ -69,6 +73,9 @@ Unit tests use local catalog fixtures and do not contact the public registry. Th
 - keeping layer provisioning results separate from style results;
 - rendering and submitting the authenticated Wicket page;
 - reading a registry and catalog from local file URIs.
+- navigating registry and direct catalog sources through a common model;
+- persisting custom sources and protecting built-in sources;
+- blocking private-network catalog URLs unless laboratory mode is enabled.
 
 The tests replace store readers when the behavior under test does not require real data. This keeps GeoParquet, COG, and PMTiles unit tests deterministic.
 
