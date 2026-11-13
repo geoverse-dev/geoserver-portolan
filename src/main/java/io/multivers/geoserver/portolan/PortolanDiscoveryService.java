@@ -51,6 +51,7 @@ public final class PortolanDiscoveryService {
         PortolanCatalogSource source = source(sourceId);
         if (!source.enabled()) throw new IllegalStateException("Portolan source is disabled: " + sourceId);
         if (source.type() == PortolanSourceType.CATALOG) return open(source.url());
+        accessPolicy.validate(source.url());
         List<PortolanNavigationLink> children = registries.load(source.url().toString()).stream()
                 .map(entry -> new PortolanNavigationLink(
                         "child", URI.create(entry.url()), fallback(entry.title(), entry.id()), "application/json"))
