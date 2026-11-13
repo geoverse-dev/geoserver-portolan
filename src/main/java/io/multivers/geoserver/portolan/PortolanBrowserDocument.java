@@ -10,7 +10,8 @@ public record PortolanBrowserDocument(
         String id,
         String title,
         String description,
-        List<PortolanNavigationLink> children) {
+        List<PortolanNavigationLink> children,
+        PortolanDocumentMetadata metadata) {
 
     public PortolanBrowserDocument {
         children = List.copyOf(children);

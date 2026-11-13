@@ -1,7 +1,10 @@
 package io.multivers.geoserver.portolan;
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import org.portolan.PortolanAsset;
 import org.portolan.PortolanCatalog;
 import org.portolan.StacReaderBackend;
 import tools.jackson.databind.JsonNode;
@@ -25,7 +28,8 @@ public final class PortolanCatalogBrowser {
                         .filter(link -> NAVIGABLE_RELATIONS.contains(link.rel()))
                         .map(link -> new PortolanNavigationLink(
                                 link.rel(), link.href(), fallback(link.title(), filename(link.href())), link.mediaType()))
-                        .toList());
+                        .toList(),
+                metadata(document, data));
     }
 
     private static PortolanDocumentKind kind(String type) {
@@ -49,5 +53,63 @@ public final class PortolanCatalogBrowser {
         if (path == null || path.isBlank()) return href.toString();
         int separator = path.lastIndexOf('/');
         return separator < 0 ? path : path.substring(separator + 1);
+    }
+
+    private static PortolanDocumentMetadata metadata(PortolanCatalog document, ObjectNode data) {
+        List<String> providers = new ArrayList<>();
+        JsonNode providerNodes = data.get("providers");
+        if (providerNodes != null && providerNodes.isArray()) {
+            providerNodes.forEach(provider -> {
+                JsonNode name = provider.get("name");
+                if (name != null && name.isString()) providers.add(name.stringValue());
+            });
+        }
+        List<String> keywords = strings(data.get("keywords"));
+        List<Double> bbox = numbers(data.at("/extent/spatial/bbox/0"));
+        if (bbox.isEmpty()) bbox = numbers(data.get("bbox"));
+        String start = temporal(data, 0);
+        String end = temporal(data, 1);
+        List<PortolanAssetView> assets = document.assets().stream().map(PortolanCatalogBrowser::asset).toList();
+        URI thumbnail = assets.stream()
+                .filter(asset -> asset.roles().contains("thumbnail"))
+                .map(PortolanAssetView::href)
+                .findFirst()
+                .orElseGet(() -> document.links().stream()
+                        .filter(link -> "preview".equals(link.rel()) || "thumbnail".equals(link.rel()))
+                        .map(link -> link.href())
+                        .findFirst()
+                        .orElse(null));
+        return new PortolanDocumentMetadata(
+                text(data, "license"), providers, keywords, bbox, start, end, thumbnail, assets, data.toPrettyString());
+    }
+
+    private static PortolanAssetView asset(PortolanAsset asset) {
+        return new PortolanAssetView(
+                asset.key(), asset.href(), asset.mediaType(), asset.roles(), asset.title(), asset.description());
+    }
+
+    private static List<String> strings(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            node.forEach(value -> {
+                if (value.isString()) values.add(value.stringValue());
+            });
+        }
+        return values;
+    }
+
+    private static List<Double> numbers(JsonNode node) {
+        List<Double> values = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            node.forEach(value -> {
+                if (value.isNumber()) values.add(value.doubleValue());
+            });
+        }
+        return values;
+    }
+
+    private static String temporal(ObjectNode data, int index) {
+        JsonNode value = data.at("/extent/temporal/interval/0/" + index);
+        return value != null && value.isString() ? value.stringValue() : null;
     }
 }

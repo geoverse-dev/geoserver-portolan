@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,9 +30,10 @@ class PortolanCatalogBrowserTest {
                 """);
         Files.writeString(nested.resolve("collection.json"), """
                 {"type":"Collection", "id":"land-cover", "title":"Land cover",
-                 "description":"A compact collection description",
+                 "description":"A compact collection description", "license":"CC-BY-4.0",
+                 "keywords":["land", "cover"], "providers":[{"name":"Example provider"}],
                  "extent":{"spatial":{"bbox":[[-180,-90,180,90]]},"temporal":{"interval":[[null,null]]}},
-                 "links":[]}
+                 "links":[], "assets":{"thumbnail":{"href":"thumb.png","roles":["thumbnail"],"type":"image/png"}}}
                 """);
 
         PortolanCatalogBrowser browser = new PortolanCatalogBrowser();
@@ -54,6 +56,12 @@ class PortolanCatalogBrowserTest {
         assertEquals("Land cover", collection.title());
         assertEquals("A compact collection description", collection.description());
         assertEquals(0, collection.children().size());
+        assertEquals("CC-BY-4.0", collection.metadata().license());
+        assertEquals(List.of("Example provider"), collection.metadata().providers());
+        assertEquals(List.of("land", "cover"), collection.metadata().keywords());
+        assertEquals(List.of(-180d, -90d, 180d, 90d), collection.metadata().bbox());
+        assertEquals(nested.resolve("thumb.png").toUri(), collection.metadata().thumbnail());
+        assertEquals(1, collection.metadata().assets().size());
     }
 
     @Test
