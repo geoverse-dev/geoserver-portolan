@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,6 +74,41 @@ public class PortolanRegistryFacadeTest {
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> facade(failing, plan -> null)
                 .planRegistryCatalog(null, "demo", null));
         assertEquals("offline", failure.getCause().getMessage());
+    }
+
+    @Test
+    public void plansDirectCatalogsAndSelectedCollections() throws Exception {
+        Path root = temporaryFolder.newFolder().toPath();
+        Path collection = root.resolve("collection.json");
+        Files.writeString(
+                collection,
+                """
+                {"type":"Collection","id":"roads","extent":{"spatial":{"bbox":[[-1,-2,3,4]]},
+                "temporal":{"interval":[[null,null]]}},"links":[],"assets":{"data":{"href":"roads.parquet",
+                "type":"application/vnd.apache.parquet","roles":["data"]}}}
+                """);
+        Path catalog = root.resolve("catalog.json");
+        Files.writeString(
+                catalog,
+                "{\"type\":\"Catalog\",\"id\":\"demo\",\"links\":[{\"rel\":\"child\",\"href\":\"collection.json\"}]}" );
+        PortolanRegistryFacade facade = new PortolanRegistryFacade(new CatalogImpl());
+
+        PortolanPublicationPlan catalogPlan = facade.planDocument(catalog.toUri(), "target", false);
+        PortolanPublicationPlan collectionPlan = facade.planDocument(collection.toUri(), "selected", false);
+
+        assertEquals(1, catalogPlan.entries().size());
+        assertEquals("roads", collectionPlan.entries().get(0).collectionId());
+        assertEquals("selected", collectionPlan.workspace());
+    }
+
+    @Test
+    public void rejectsDirectItemsForProvisioning() throws Exception {
+        Path item = temporaryFolder.newFile("item.json").toPath();
+        Files.writeString(item, "{\"type\":\"Feature\",\"id\":\"one\",\"links\":[]}");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PortolanRegistryFacade(new CatalogImpl()).planDocument(item.toUri(), "target", false));
     }
 
     @Test

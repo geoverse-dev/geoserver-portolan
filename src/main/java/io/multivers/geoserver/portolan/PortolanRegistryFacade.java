@@ -2,6 +2,7 @@ package io.multivers.geoserver.portolan;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -62,6 +63,39 @@ public final class PortolanRegistryFacade {
 
     public PortolanProvisionResult provision(PortolanPublicationPlan plan) {
         return provision.apply(plan);
+    }
+
+    /** Plans either a full catalog or one directly selected collection. */
+    public PortolanPublicationPlan planDocument(
+            URI documentUri, String workspaceName, boolean importDefaultStyles) {
+        PortolanBrowserDocument document = new PortolanCatalogBrowser().open(documentUri);
+        if (document.kind() == PortolanDocumentKind.CATALOG) {
+            return planner.plan(documentUri, workspaceName, importDefaultStyles);
+        }
+        if (document.kind() != PortolanDocumentKind.COLLECTION) {
+            throw new IllegalArgumentException("Only STAC catalogs and collections can be planned");
+        }
+        Path wrapper = null;
+        try {
+            wrapper = Files.createTempFile("portolan-selected-collection-", ".json");
+            String href = documentUri.toASCIIString().replace("\\", "\\\\").replace("\"", "\\\"");
+            Files.writeString(
+                    wrapper,
+                    "{\"type\":\"Catalog\",\"id\":\"selected-collection\",\"links\":[{\"rel\":\"child\",\"href\":\""
+                            + href
+                            + "\"}]}" );
+            return planner.plan(wrapper, workspaceName, importDefaultStyles);
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot plan selected Portolan collection " + documentUri, e);
+        } finally {
+            if (wrapper != null) {
+                try {
+                    Files.deleteIfExists(wrapper);
+                } catch (Exception ignored) {
+                    // Temporary cleanup is best effort.
+                }
+            }
+        }
     }
 
     private Path download(String registryUrl, String catalogId) {
