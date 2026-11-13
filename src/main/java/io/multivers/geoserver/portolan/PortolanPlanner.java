@@ -1,6 +1,5 @@
 package io.multivers.geoserver.portolan;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +14,8 @@ import org.portolan.AssetFormat;
 import org.portolan.PortolanAsset;
 import org.portolan.PortolanCatalog;
 import org.portolan.PortolanCollection;
+import org.portolan.StacReaderBackend;
+import tools.jackson.databind.JsonNode;
 
 /** Builds a GeoServer publication plan from a Portolan catalog. */
 public final class PortolanPlanner {
@@ -37,19 +38,25 @@ public final class PortolanPlanner {
     }
 
     public PortolanPublicationPlan plan(Path catalogPath, String workspaceName) {
-        return plan(PortolanCatalog.open(catalogPath), workspaceName, false);
+        return plan(PortolanCatalog.open(catalogPath, StacReaderBackend.LIGHTWEIGHT), workspaceName, false);
     }
 
     public PortolanPublicationPlan plan(Path catalogPath, String workspaceName, boolean importDefaultStyles) {
-        return plan(PortolanCatalog.open(catalogPath), workspaceName, importDefaultStyles);
+        return plan(
+                PortolanCatalog.open(catalogPath, StacReaderBackend.LIGHTWEIGHT),
+                workspaceName,
+                importDefaultStyles);
     }
 
     public PortolanPublicationPlan plan(URI catalogUri, String workspaceName) {
-        return plan(PortolanCatalog.open(catalogUri), workspaceName, false);
+        return plan(PortolanCatalog.open(catalogUri, StacReaderBackend.LIGHTWEIGHT), workspaceName, false);
     }
 
     public PortolanPublicationPlan plan(URI catalogUri, String workspaceName, boolean importDefaultStyles) {
-        return plan(PortolanCatalog.open(catalogUri), workspaceName, importDefaultStyles);
+        return plan(
+                PortolanCatalog.open(catalogUri, StacReaderBackend.LIGHTWEIGHT),
+                workspaceName,
+                importDefaultStyles);
     }
 
     public PortolanPublicationPlan plan(PortolanCatalog portolanCatalog, String workspaceName) {

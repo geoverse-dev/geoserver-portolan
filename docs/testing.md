@@ -4,12 +4,21 @@ The test suite checks planning, provisioning, registry access, store detection, 
 
 ## Prerequisites
 
-Install `portolan-java` before you test the module:
+Install the released `portolan-java` artifact before you test the module when
+GitHub Packages is not configured:
 
 ```bash
-cd /path/to/portolan-java
-mvn install
+gh release download v0.1.5 --repo geoverse-dev/portolan-java \
+  --pattern 'portolan-java-0.1.5.jar' --dir /tmp/portolan-java-0.1.5
+mvn install:install-file \
+  -Dfile=/tmp/portolan-java-0.1.5/portolan-java-0.1.5.jar \
+  -DgroupId=org.portolan -DartifactId=portolan-java \
+  -Dversion=0.1.5 -Dpackaging=jar -DgeneratePom=true
 ```
+
+The module pins the released Java 17 core `org.portolan:portolan-java:0.1.5`
+and explicitly selects its lightweight STAC reader. The optional Java 25
+Parquetry reader is not part of the GeoServer extension runtime.
 
 Use a GeoServer checkout whose version matches the parent version in `pom.xml`.
 The current module uses GeoServer `3.1.0-SNAPSHOT`.

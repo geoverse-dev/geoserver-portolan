@@ -49,15 +49,23 @@ The module depends on:
 ```xml
 <groupId>org.portolan</groupId>
 <artifactId>portolan-java</artifactId>
-<version>0.1.4</version>
+<version>0.1.5</version>
 ```
 
-Install `portolan-java` locally before building GeoServer if the artifact is
-not available from a Maven repository:
+Install the released JAR locally before building GeoServer if GitHub Packages is
+not configured in your Maven settings. Install the release asset with explicit
+release coordinates:
 
 ```bash
-cd /home/jmacchi/prg/jemacchi/portolan/portolan-java
-git checkout v0.1.4
-mvn versions:set -DnewVersion=0.1.4 -DgenerateBackupPoms=false
-mvn install
+gh release download v0.1.5 \
+  --repo geoverse-dev/portolan-java \
+  --pattern 'portolan-java-0.1.5.jar' \
+  --dir /tmp/portolan-java-0.1.5
+mvn install:install-file \
+  -Dfile=/tmp/portolan-java-0.1.5/portolan-java-0.1.5.jar \
+  -DgroupId=org.portolan \
+  -DartifactId=portolan-java \
+  -Dversion=0.1.5 \
+  -Dpackaging=jar \
+  -DgeneratePom=true
 ```
