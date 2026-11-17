@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.multivers.geoserver.portolan.PortolanGeoParquetStore;
+import io.multivers.geoserver.portolan.PortolanAssetView;
 import io.multivers.geoserver.portolan.PortolanBrowserDocument;
 import io.multivers.geoserver.portolan.PortolanDocumentKind;
 import io.multivers.geoserver.portolan.PortolanDocumentMetadata;
@@ -117,6 +118,99 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
     }
 
     @Test
+    public void showsTheCurrentSelectionAndItsAssetsInTheSelectedTab() {
+        login();
+        TestPage page = new TestPage(
+                mock(PortolanRegistryFacade.class),
+                new PortolanStoreReadiness(name -> true, className -> true),
+                new PortolanStyleReadiness(List::of));
+        page.show(new PortolanBrowserDocument(
+                URI.create("https://example.test/roads/collection.json"),
+                PortolanDocumentKind.COLLECTION,
+                "roads",
+                "Road network",
+                "A federated road collection",
+                List.of(),
+                new PortolanDocumentMetadata(
+                        "ODbL-1.0",
+                        List.of("Provider A"),
+                        List.of("roads"),
+                        List.of(-1d, -2d, 3d, 4d),
+                        null,
+                        null,
+                        null,
+                        List.of(new PortolanAssetView(
+                                "data",
+                                URI.create("https://example.test/roads.parquet"),
+                                "application/vnd.apache.parquet",
+                                List.of("data"),
+                                "Road data",
+                                "GeoParquet representation")),
+                        "{}")));
+
+        tester.startPage(page);
+
+        tester.assertModelValue("form:selectedCatalogTitle", "Road network");
+        tester.assertModelValue("form:selectedCatalogKind", "COLLECTION");
+        tester.assertModelValue("form:selectedCatalogUrl", "https://example.test/roads/collection.json");
+        tester.assertVisible("form:selectedAssetsPanel");
+        tester.assertModelValue("form:selectedAssetsPanel:selectedAssets:0:assetTitle", "Road data");
+        tester.assertModelValue("form:selectedAssetsPanel:selectedAssets:0:assetRoles", "data");
+    }
+
+    @Test
+    public void plansOnlySelectedImportableAssets() {
+        URI parquet = URI.create("https://example.test/roads.parquet");
+        URI thumbnail = URI.create("https://example.test/roads.png");
+        PortolanRegistryFacade facade = mock(PortolanRegistryFacade.class);
+        when(facade.planDocument(any(), anyString(), anyBoolean()))
+                .thenReturn(new PortolanPublicationPlan(
+                        "roads",
+                        "https://example.test/collection.json",
+                        "target",
+                        List.of(
+                                entry("roads", PortolanPlanAction.CREATE, null, parquet),
+                                entry("thumbnail", PortolanPlanAction.CREATE, null, thumbnail))));
+        login();
+        TestPage page = new TestPage(
+                facade,
+                new PortolanStoreReadiness(name -> true, className -> true),
+                new PortolanStyleReadiness(List::of));
+        page.show(new PortolanBrowserDocument(
+                URI.create("https://example.test/collection.json"),
+                PortolanDocumentKind.COLLECTION,
+                "roads",
+                "Road network",
+                "Road data",
+                List.of(),
+                new PortolanDocumentMetadata(
+                        null,
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        null,
+                        null,
+                        null,
+                        List.of(
+                                new PortolanAssetView(
+                                        "data", parquet, "application/vnd.apache.parquet", List.of("data"), "Data", null),
+                                new PortolanAssetView(
+                                        "thumbnail", thumbnail, "image/png", List.of("thumbnail"), "Preview", null)),
+                        "{}")));
+        tester.startPage(page);
+
+        tester.assertEnabled("form:selectedAssetsPanel:selectedAssets:0:assetSelected");
+        tester.assertDisabled("form:selectedAssetsPanel:selectedAssets:1:assetSelected");
+        FormTester form = tester.newFormTester("form");
+        form.select("workspace", 0);
+        form.submit("planCurrent");
+
+        String rendered = tester.getComponentFromLastRenderedPage("form:output").getDefaultModelObjectAsString();
+        assertTrue(rendered.contains(parquet.toString()));
+        assertTrue(!rendered.contains(thumbnail.toString()));
+    }
+
+    @Test
     public void rendersStoreReadinessAndInstallationInstructions() {
         PortolanStoreReadiness readiness = new PortolanStoreReadiness(
                 name -> !"PMTiles".equals(name), className -> true, PortolanGeoParquetStore.classic());
@@ -166,7 +260,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         FormTester form = tester.newFormTester("form");
         form.setValue("registryUrl", "https://example.test/registry.json");
         form.setValue("catalogId", "demo");
-        form.setValue("workspace", "target");
+        form.select("workspace", 0);
         form.submit("load");
         tester.assertModelValue("form:output", "demo | valid | Demo\nhttps://example.test/catalog.json");
 
@@ -207,7 +301,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         FormTester form = tester.newFormTester("form");
         form.setValue("registryUrl", "https://example.test/registry.json");
         form.setValue("catalogId", "demo");
-        form.setValue("workspace", "target");
+        form.select("workspace", 0);
         form.submit("plan");
 
         tester.assertDisabled("form:provision");
@@ -246,7 +340,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         FormTester form = tester.newFormTester("form");
         form.setValue("registryUrl", "https://example.test/registry.json");
         form.setValue("catalogId", "demo");
-        form.setValue("workspace", "target");
+        form.select("workspace", 0);
         form.submit("plan");
         tester.assertEnabled("form:provision");
 
@@ -282,7 +376,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         FormTester form = tester.newFormTester("form");
         form.setValue("registryUrl", "https://example.test/registry.json");
         form.setValue("catalogId", "demo");
-        form.setValue("workspace", "target");
+        form.select("workspace", 0);
         form.setValue("importDefaultStyles", true);
         form.submit("plan");
 
@@ -316,6 +410,11 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         @Override
         protected PortolanRegistryFacade facade() {
             return facade;
+        }
+
+        @Override
+        protected List<String> workspaceNames() {
+            return List.of("target");
         }
 
         private ComponentAuthorizer authorizer() {

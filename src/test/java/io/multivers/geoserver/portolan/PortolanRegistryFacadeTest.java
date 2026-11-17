@@ -97,6 +97,7 @@ public class PortolanRegistryFacadeTest {
         PortolanPublicationPlan collectionPlan = facade.planDocument(collection.toUri(), "selected", false);
 
         assertEquals(1, catalogPlan.entries().size());
+        assertEquals("roads", collectionPlan.catalogId());
         assertEquals("roads", collectionPlan.entries().get(0).collectionId());
         assertEquals("selected", collectionPlan.workspace());
     }

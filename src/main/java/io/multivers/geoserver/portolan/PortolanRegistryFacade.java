@@ -79,9 +79,12 @@ public final class PortolanRegistryFacade {
         try {
             wrapper = Files.createTempFile("portolan-selected-collection-", ".json");
             String href = documentUri.toASCIIString().replace("\\", "\\\\").replace("\"", "\\\"");
+            String collectionId = document.id().replace("\\", "\\\\").replace("\"", "\\\"");
             Files.writeString(
                     wrapper,
-                    "{\"type\":\"Catalog\",\"id\":\"selected-collection\",\"links\":[{\"rel\":\"child\",\"href\":\""
+                    "{\"type\":\"Catalog\",\"id\":\""
+                            + collectionId
+                            + "\",\"links\":[{\"rel\":\"child\",\"href\":\""
                             + href
                             + "\"}]}" );
             return planner.plan(wrapper, workspaceName, importDefaultStyles);

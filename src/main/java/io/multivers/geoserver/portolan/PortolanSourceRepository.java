@@ -4,10 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -17,8 +14,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Pattern;
+import org.geoserver.platform.resource.FileSystemResourceStore;
+import org.geoserver.platform.resource.Resource;
+import org.geoserver.platform.resource.ResourceStore;
 
-/** Atomic data-directory persistence for built-in and administrator-defined sources. */
+/** Resource-store persistence for built-in and administrator-defined sources. */
 public final class PortolanSourceRepository {
     public static final String PORTOLAN_REGISTRY_URL =
             "https://raw.githubusercontent.com/portolan-sdi/portolan-registry/refs/heads/main/exports/catalogs.json";
@@ -34,10 +34,19 @@ public final class PortolanSourceRepository {
                     true),
             source("geomermaids", "Geomermaids catalogs", GEOMERMAIDS_URL, PortolanSourceType.CATALOG, true));
 
-    private final Path configuration;
+    static final String CONFIGURATION_PATH = "portolan/sources.properties";
 
+    private final Resource configuration;
+
+    /** Compatibility constructor for standalone use and tests backed by a filesystem data directory. */
     public PortolanSourceRepository(Path dataDirectory) {
-        this.configuration = dataDirectory.resolve("portolan").resolve("sources.properties");
+        this(new FileSystemResourceStore(dataDirectory.toFile()));
+    }
+
+    /** Uses GeoServer's configured resource store, including datadir, JDBCStore, and pgconfig backends. */
+    public PortolanSourceRepository(ResourceStore resourceStore) {
+        if (resourceStore == null) throw new IllegalArgumentException("GeoServer resource store is required");
+        this.configuration = resourceStore.get(CONFIGURATION_PATH);
     }
 
     public synchronized List<PortolanCatalogSource> list() {
@@ -122,8 +131,8 @@ public final class PortolanSourceRepository {
 
     private Properties load() {
         Properties properties = new Properties();
-        if (!Files.isRegularFile(configuration)) return properties;
-        try (InputStream input = Files.newInputStream(configuration)) {
+        if (configuration.getType() != Resource.Type.RESOURCE) return properties;
+        try (InputStream input = configuration.in()) {
             properties.load(input);
             return properties;
         } catch (IOException e) {
@@ -132,25 +141,8 @@ public final class PortolanSourceRepository {
     }
 
     private void store(Properties properties) {
-        try {
-            Files.createDirectories(configuration.getParent());
-            Path temporary = Files.createTempFile(configuration.getParent(), "sources-", ".tmp");
-            try {
-                try (OutputStream output = Files.newOutputStream(temporary)) {
-                    properties.store(output, "GeoServer Portolan catalog sources");
-                }
-                try {
-                    Files.move(
-                            temporary,
-                            configuration,
-                            StandardCopyOption.ATOMIC_MOVE,
-                            StandardCopyOption.REPLACE_EXISTING);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temporary, configuration, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } finally {
-                Files.deleteIfExists(temporary);
-            }
+        try (OutputStream output = configuration.out()) {
+            properties.store(output, "GeoServer Portolan catalog sources");
         } catch (IOException e) {
             throw new IllegalStateException("Cannot persist Portolan sources to " + configuration, e);
         }

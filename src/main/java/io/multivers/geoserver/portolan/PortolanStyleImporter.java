@@ -3,6 +3,8 @@ package io.multivers.geoserver.portolan;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -72,7 +74,7 @@ final class PortolanStyleImporter {
                     "MBStyle extension is not installed. Install gs-mbstyle.");
         }
         try {
-            String content = fetcher.fetch(selected.href());
+            String content = adaptMapStyle(fetcher.fetch(selected.href()), entry, layer);
             String mappingError = validateMapStyle(content, entry, layer, targetLayerCount);
             if (mappingError != null) {
                 return result(
@@ -225,16 +227,7 @@ final class PortolanStyleImporter {
                 sources.add(styleLayer.path("source").asText());
             }
         }
-        Set<String> targetNames = new HashSet<>();
-        targetNames.add(entry.collectionId());
-        targetNames.add(entry.layerName());
-        targetNames.add(layer.getName());
-        if (layer.getResource() instanceof FeatureTypeInfo featureTypeInfo) {
-            String nativeName = featureTypeInfo.getNativeName();
-            if (nativeName != null && !nativeName.isBlank()) {
-                targetNames.add(nativeName);
-            }
-        }
+        Set<String> targetNames = targetNames(entry, layer);
         if (layers.size() == 1 && sourceLayers.size() == 1) {
             return targetNames.contains(sourceLayers.iterator().next())
                     ? null
@@ -251,6 +244,56 @@ final class PortolanStyleImporter {
             return null;
         }
         return "MBStyle layer mapping is ambiguous for GeoServer layer " + layer.getName();
+    }
+
+    /** Narrows a multi-layer MBStyle to the source-layer represented by one GeoServer layer. */
+    static String adaptMapStyle(String content, PortolanPublicationEntry entry, LayerInfo layer)
+            throws JsonProcessingException {
+        JsonNode parsed = JSON.readTree(content);
+        if (!(parsed instanceof ObjectNode root) || !root.path("layers").isArray()) {
+            return content;
+        }
+        Set<String> targetNames = targetNames(entry, layer);
+        ArrayNode matching = JSON.createArrayNode();
+        Set<String> usedSources = new HashSet<>();
+        for (JsonNode styleLayer : root.path("layers")) {
+            JsonNode sourceLayer = styleLayer.path("source-layer");
+            if (sourceLayer.isTextual() && targetNames.contains(sourceLayer.asText())) {
+                matching.add(styleLayer.deepCopy());
+                if (styleLayer.path("source").isTextual()) {
+                    usedSources.add(styleLayer.path("source").asText());
+                }
+            }
+        }
+        if (matching.isEmpty() || matching.size() == root.path("layers").size()) {
+            return content;
+        }
+        ObjectNode adapted = root.deepCopy();
+        adapted.set("layers", matching);
+        JsonNode sources = adapted.path("sources");
+        if (sources instanceof ObjectNode sourceObjects) {
+            for (String sourceName : usedSources) {
+                JsonNode source = sourceObjects.path(sourceName);
+                if (source instanceof ObjectNode sourceObject && sourceObject.path("url").isTextual()) {
+                    sourceObject.put("url", entry.href().normalize().toString());
+                }
+            }
+        }
+        return JSON.writeValueAsString(adapted);
+    }
+
+    private static Set<String> targetNames(PortolanPublicationEntry entry, LayerInfo layer) {
+        Set<String> targetNames = new HashSet<>();
+        targetNames.add(entry.collectionId());
+        targetNames.add(entry.layerName());
+        targetNames.add(layer.getName());
+        if (layer.getResource() instanceof FeatureTypeInfo featureTypeInfo) {
+            String nativeName = featureTypeInfo.getNativeName();
+            if (nativeName != null && !nativeName.isBlank()) {
+                targetNames.add(nativeName);
+            }
+        }
+        return targetNames;
     }
 
     private static String validateStyleSource(String content, URI styleUri, PortolanPublicationEntry entry)

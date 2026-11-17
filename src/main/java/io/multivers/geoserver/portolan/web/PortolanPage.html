@@ -1,86 +1,176 @@
 <html>
   <body>
     <wicket:extend>
-      <form wicket:id="form">
-        <p wicket:id="hint"></p>
-        <style>
-          .portolan-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin:12px 0; }
-          .portolan-card { border:1px solid #ccd5df; border-radius:6px; padding:12px; background:#fff; min-height:82px; }
-          .portolan-card a { font-weight:600; }
-          .portolan-muted { color:#5e6b78; font-size:90%; overflow-wrap:anywhere; }
-          .portolan-detail { display:grid; grid-template-columns:minmax(0,2fr) minmax(260px,1fr); gap:18px; }
-          .portolan-error { color:#a12622; }
-        </style>
-        <fieldset>
-          <legend>Federated catalog browser</legend>
-          <div class="portolan-grid">
-            <div class="portolan-card" wicket:id="sources">
-              <a wicket:id="openSource"><span wicket:id="sourceName"></span></a>
-              <div class="portolan-muted" wicket:id="sourceType"></div>
-              <div class="portolan-muted" wicket:id="sourceUrl"></div>
-            </div>
+      <form wicket:id="form" class="portolan-app">
+        <div class="portolan-hero">
+          <div>
+            <span class="portolan-eyebrow">PORTOLAN · STAC</span>
+            <h2>Federated geospatial catalog</h2>
+            <p>Explore remote catalogs, inspect useful metadata, and publish selected datasets without copying them locally.</p>
           </div>
-          <details>
-            <summary>Add a catalog source</summary>
-            <p><label>ID<br /><input wicket:id="newSourceId" type="text" /></label></p>
-            <p><label>Name<br /><input wicket:id="newSourceName" type="text" /></label></p>
-            <p><label>Root URL<br /><input wicket:id="newSourceUrl" type="text" size="80" /></label></p>
-            <p><label>Type<br /><select wicket:id="newSourceType"></select></label></p>
-            <button wicket:id="addSource" type="submit">Add source</button>
+          <div class="portolan-hero-mark" aria-hidden="true">P</div>
+        </div>
+
+        <input class="portolan-tab-input" type="radio" name="portolan-tab" id="portolan-browser-tab" checked="checked" />
+        <input class="portolan-tab-input" type="radio" name="portolan-tab" id="portolan-selected-tab" />
+        <input class="portolan-tab-input" type="radio" name="portolan-tab" id="portolan-readiness-tab" />
+        <nav class="portolan-tabs" aria-label="Portolan sections">
+          <label for="portolan-browser-tab">Federated catalog browser</label>
+          <label for="portolan-readiness-tab">Store readiness</label>
+        </nav>
+
+        <section class="portolan-panel portolan-browser-panel">
+          <div class="portolan-section-heading">
+            <div><span class="portolan-kicker">Sources</span><h3>Choose a catalog to explore</h3><p>Configured registries and standalone STAC catalogs, available from one place.</p></div>
+          </div>
+          <div class="portolan-grid portolan-source-grid">
+            <article class="portolan-card portolan-source-card" wicket:id="sources">
+              <div class="portolan-card-icon" aria-hidden="true">◎</div>
+              <div class="portolan-card-body">
+                <span class="portolan-badge" wicket:id="sourceType"></span>
+                <h4><a wicket:id="openSource" data-portolan-tab-after-submit="portolan-browser-tab"><span wicket:id="sourceName"></span></a></h4>
+                <div class="portolan-url" wicket:id="sourceUrl"></div>
+              </div>
+            </article>
+          </div>
+          <details class="portolan-add-source">
+            <summary><span class="portolan-summary-icon">＋</span> Add a catalog source</summary>
+            <div class="portolan-form-grid">
+              <label><span>ID</span><input wicket:id="newSourceId" type="text" placeholder="my-catalog" /></label>
+              <label><span>Display name</span><input wicket:id="newSourceName" type="text" placeholder="My catalog" /></label>
+              <label class="portolan-wide"><span>Root URL</span><input wicket:id="newSourceUrl" type="text" placeholder="https://example.org/catalog.json" /></label>
+              <label><span>Source type</span><select wicket:id="newSourceType"></select></label>
+              <div class="portolan-form-action"><button wicket:id="addSource" type="submit" class="portolan-button portolan-button-primary">Add source</button></div>
+            </div>
           </details>
-          <div class="portolan-detail">
-            <div>
-              <h2 wicket:id="browserTitle"></h2>
-              <p wicket:id="browserDescription"></p>
-            </div>
-            <pre wicket:id="browserMetadata"></pre>
-          </div>
           <p class="portolan-error" wicket:id="browserError"></p>
-          <p class="portolan-muted">Selected document: <span wicket:id="selectedDocument"></span></p>
-          <div class="portolan-grid">
-            <div class="portolan-card" wicket:id="browserChildren">
-              <a wicket:id="openChild"><span wicket:id="childTitle"></span></a>
-              <div class="portolan-muted" wicket:id="childRelation"></div>
+
+          <article class="portolan-document">
+            <nav class="portolan-breadcrumbs" aria-label="Catalog path"><span wicket:id="browserBreadcrumbs"><a wicket:id="openBreadcrumb" data-portolan-tab-after-submit="portolan-browser-tab"><span wicket:id="breadcrumbTitle"></span></a></span></nav>
+            <header class="portolan-document-header">
+              <div><span class="portolan-kicker">Current location</span><h2 wicket:id="browserTitle"></h2><p wicket:id="browserDescription"></p></div>
+              <div class="portolan-document-actions"><span class="portolan-document-type">STAC</span><label wicket:id="importAction" for="portolan-selected-tab" class="portolan-import-action" data-portolan-tab-after-submit="portolan-selected-tab">IMPORT</label></div>
+            </header>
+            <div class="portolan-thumbnail-panel" wicket:id="thumbnailPanel">
+              <img wicket:id="thumbnail" class="portolan-thumbnail" />
             </div>
+            <div class="portolan-metadata-layout">
+              <div class="portolan-main-metadata">
+                <section class="portolan-provider-section">
+                  <h3>Providers</h3>
+                  <div class="portolan-provider-list">
+                    <div class="portolan-provider" wicket:id="providers"><span class="portolan-provider-mark">P</span><strong wicket:id="providerName"></strong></div>
+                  </div>
+                </section>
+                <section class="portolan-general-metadata">
+                  <h3>Metadata</h3>
+                  <dl class="portolan-definition-grid">
+                    <div><dt>Document type</dt><dd wicket:id="metadataType"></dd></div>
+                    <div><dt>License</dt><dd wicket:id="metadataLicense"></dd></div>
+                    <div><dt>Spatial extent</dt><dd wicket:id="metadataSpatial"></dd></div>
+                    <div><dt>Temporal extent</dt><dd wicket:id="metadataTemporal"></dd></div>
+                    <div class="portolan-definition-wide"><dt>Keywords</dt><dd wicket:id="metadataKeywords"></dd></div>
+                  </dl>
+                </section>
+                <section wicket:id="catalogContents" class="portolan-contents-section">
+                  <h3>Catalogs and collections</h3>
+                  <label class="portolan-search"><span>Search by title</span><input type="search" data-portolan-filter="catalog-contents" placeholder="Filter catalogs and collections…" autocomplete="off" /></label>
+                  <div class="portolan-catalog-scroll" data-portolan-list="catalog-contents">
+                    <div class="portolan-grid portolan-child-grid">
+                      <article class="portolan-card portolan-child-card" wicket:id="browserChildren">
+                        <div class="portolan-card-thumbnail" aria-hidden="true"><span>◇</span></div>
+                        <div class="portolan-card-body">
+                          <span class="portolan-badge" wicket:id="childRelation"></span>
+                          <h4><a wicket:id="openChild" data-portolan-tab-after-submit="portolan-browser-tab"><span wicket:id="childTitle"></span></a></h4>
+                          <span class="portolan-card-link">Open metadata →</span>
+                        </div>
+                      </article>
+                    </div>
+                    <p class="portolan-empty-filter" data-portolan-empty="catalog-contents" hidden="hidden">No catalogs or collections match this search.</p>
+                  </div>
+                </section>
+              </div>
+              <aside class="portolan-metadata-card">
+                <h3>Source</h3>
+                <div class="portolan-selected-uri"><strong>Source document</strong><span wicket:id="selectedDocument"></span></div>
+              </aside>
+            </div>
+          </article>
+        </section>
+
+        <section class="portolan-panel portolan-selected-panel">
+          <div class="portolan-section-heading">
+            <div><span class="portolan-kicker">Publish</span><h3>Import data</h3><p>Select compatible assets and prepare their publication into a GeoServer workspace.</p></div>
           </div>
-          <p>
-            <button wicket:id="planCurrent" type="submit">Preview selected document plan</button>
-            <button wicket:id="provisionCurrent" type="submit">Provision selected document</button>
-          </p>
-        </fieldset>
-        <fieldset>
-          <legend>Store readiness</legend>
-          <pre wicket:id="readiness"></pre>
-        </fieldset>
-        <fieldset>
-          <legend>Portolan registry</legend>
-          <p>
-            <label>Registry URL</label><br />
-            <input wicket:id="registryUrl" type="text" size="100" />
-          </p>
-          <p>
-            <label>Catalog id</label><br />
-            <input wicket:id="catalogId" type="text" size="60" />
-          </p>
-          <p>
-            <label>Workspace</label><br />
-            <input wicket:id="workspace" type="text" size="60" />
-          </p>
-          <p>
-            <label>
-              <input wicket:id="importDefaultStyles" type="checkbox" />
-              Import and assign default styles to layers
-            </label><br />
-            <span>When available, import the default style from each Portolan collection and assign it to the corresponding GeoServer layers. Requires a supported GeoServer styling extension.</span>
-          </p>
-          <pre wicket:id="styleReadiness"></pre>
-          <p>
-            <button wicket:id="load" type="submit">Load registry</button>
-            <button wicket:id="plan" type="submit">Preview selected catalog plan</button>
-            <button wicket:id="provision" type="submit">Provision selected catalog</button>
-          </p>
-          <textarea wicket:id="output" rows="24" cols="120"></textarea>
-        </fieldset>
+          <article class="portolan-selection-summary">
+            <nav class="portolan-breadcrumbs" aria-label="Selected catalog path"><span wicket:id="importBreadcrumbs"><a wicket:id="openBreadcrumb" data-portolan-tab-after-submit="portolan-browser-tab"><span wicket:id="breadcrumbTitle"></span></a></span></nav>
+            <div class="portolan-selection-heading">
+              <div><h2 wicket:id="selectedCatalogTitle"></h2></div>
+              <span class="portolan-document-type" wicket:id="selectedCatalogKind"></span>
+            </div>
+            <p wicket:id="selectedCatalogDescription"></p>
+            <div class="portolan-selection-source"><strong>Source document</strong><span wicket:id="selectedCatalogUrl"></span></div>
+          </article>
+          <div class="portolan-selected-workspace">
+            <section class="portolan-assets-section" wicket:id="selectedAssetsPanel">
+              <div class="portolan-section-heading portolan-assets-heading">
+                <div><span class="portolan-kicker">Representations</span><h3>Available assets</h3><p>Remote files declared by the selected STAC document. Publication uses only compatible assets.</p></div>
+              </div>
+              <label class="portolan-search"><span>Search assets</span><input type="search" data-portolan-filter="selected-assets" placeholder="Filter by asset title or name…" autocomplete="off" /></label>
+              <div class="portolan-selection-tools">
+                <button type="button" class="portolan-button" data-portolan-check="selected-assets">Check all importable</button>
+                <button type="button" class="portolan-button" data-portolan-uncheck="selected-assets">Uncheck all</button>
+              </div>
+              <div class="portolan-asset-scroll" tabindex="0" aria-label="Available assets" data-portolan-list="selected-assets">
+                <div class="portolan-grid portolan-asset-grid">
+                  <article class="portolan-card portolan-asset-card" wicket:id="selectedAssets">
+                    <div class="portolan-asset-topline"><label class="portolan-asset-selector"><input type="checkbox" wicket:id="assetSelected" /><span wicket:id="assetImportability"></span></label><span class="portolan-asset-key" wicket:id="assetKey"></span></div>
+                    <span class="portolan-badge" wicket:id="assetMediaType"></span>
+                    <h4 wicket:id="assetTitle"></h4>
+                    <p wicket:id="assetDescription"></p>
+                    <div class="portolan-asset-roles"><strong>Roles</strong><span wicket:id="assetRoles"></span></div>
+                    <div class="portolan-url" wicket:id="assetHref"></div>
+                  </article>
+                </div>
+                <p class="portolan-empty-filter" data-portolan-empty="selected-assets" hidden="hidden">No assets match this search.</p>
+              </div>
+            </section>
+            <aside class="portolan-publish-sidebar">
+              <div class="portolan-settings-card">
+                <label><span>Target workspace</span><span class="portolan-workspace-control"><select wicket:id="workspace"></select><button type="button" class="portolan-add-workspace-button" data-portolan-open-dialog="portolan-workspace-dialog" title="Create workspace" aria-label="Create workspace">＋</button></span></label>
+                <label class="portolan-checkbox">
+                  <input wicket:id="importDefaultStyles" type="checkbox" />
+                  <span><strong>Import default styles</strong><small>Assign compatible styles declared by the selected collection.</small></span>
+                </label>
+                <div class="portolan-style-status" wicket:id="styleReadiness"></div>
+                <div class="portolan-actions">
+                  <button wicket:id="planCurrent" type="submit" class="portolan-button" data-portolan-tab-after-submit="portolan-selected-tab">Preview publication plan</button>
+                  <button wicket:id="provisionCurrent" type="submit" class="portolan-button portolan-button-primary" data-portolan-tab-after-submit="portolan-selected-tab">Publish selected catalog</button>
+                </div>
+              </div>
+              <div class="portolan-output-card"><h3>Publication plan and results</h3><textarea wicket:id="output" rows="18" readonly="readonly"></textarea></div>
+            </aside>
+          </div>
+          <dialog id="portolan-workspace-dialog" class="portolan-dialog">
+            <div class="portolan-dialog-heading"><div><span class="portolan-kicker">GeoServer catalog</span><h3>Create workspace</h3></div><button type="button" class="portolan-dialog-close" data-portolan-close-dialog="portolan-workspace-dialog" aria-label="Close">×</button></div>
+            <p>Create a workspace and its matching namespace. It will become the selected import target.</p>
+            <label><span>Workspace name</span><input wicket:id="newWorkspace" type="text" placeholder="my-workspace" /></label>
+            <p class="portolan-workspace-message" wicket:id="workspaceMessage"></p>
+            <div class="portolan-actions"><button type="button" class="portolan-button" data-portolan-close-dialog="portolan-workspace-dialog">Cancel</button><button wicket:id="addWorkspace" type="submit" class="portolan-button portolan-button-primary" data-portolan-tab-after-submit="portolan-selected-tab">Create workspace</button></div>
+          </dialog>
+        </section>
+
+        <section class="portolan-panel portolan-readiness-panel">
+          <div class="portolan-section-heading">
+            <div><span class="portolan-kicker">Environment</span><h3>Store readiness</h3><p>Formats required to turn remote Portolan assets into GeoServer stores.</p></div>
+          </div>
+          <div class="portolan-readiness-card"><div class="portolan-readiness-icon" aria-hidden="true">✓</div><div class="portolan-readiness-text" wicket:id="readiness"></div></div>
+        </section>
+
+        <div class="portolan-legacy" aria-hidden="true">
+          <span wicket:id="hint"></span><span wicket:id="browserMetadata"></span><input wicket:id="registryUrl" type="text" /><input wicket:id="catalogId" type="text" />
+          <button wicket:id="load" type="submit">Load registry</button><button wicket:id="plan" type="submit">Preview selected catalog plan</button><button wicket:id="provision" type="submit">Provision selected catalog</button>
+        </div>
       </form>
     </wicket:extend>
   </body>

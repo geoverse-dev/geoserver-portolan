@@ -1,6 +1,7 @@
 package io.multivers.geoserver.portolan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10,6 +11,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.util.List;
 import org.geoserver.catalog.Catalog;
@@ -323,7 +326,7 @@ public class PortolanStyleImporterTest {
                 uri ->
                         """
                         {"version":8,"layers":[
-                          {"id":"roads","type":"line","source":"a","source-layer":"roads"},
+                          {"id":"buildings","type":"fill","source":"a","source-layer":"buildings"},
                           {"id":"water","type":"fill","source":"b","source-layer":"water"}
                         ]}
                         """);
@@ -335,6 +338,28 @@ public class PortolanStyleImporterTest {
         assertEquals(PortolanStyleResultStatus.SKIPPED_UNSUPPORTED, ambiguousResult.status());
         assertTrue(ambiguousResult.reason().contains("ambiguous"));
         verify(layer, never()).setDefaultStyle(any());
+    }
+
+    @Test
+    public void adaptsMultiLayerStyleToTheSelectedGeoServerLayerAndAsset() throws Exception {
+        LayerInfo layer = layer();
+        String composite =
+                """
+                {"version":8,
+                 "sources":{"data":{"type":"vector","url":"pmtiles://https://example.test/clc.pmtiles"}},
+                 "layers":[
+                   {"id":"cells-fill","type":"fill","source":"data","source-layer":"cells"},
+                   {"id":"clc-fill","type":"fill","source":"data","source-layer":"roads"}
+                 ]}
+                """;
+
+        String adapted = PortolanStyleImporter.adaptMapStyle(composite, entry(), layer);
+        JsonNode json = new ObjectMapper().readTree(adapted);
+
+        assertEquals(1, json.path("layers").size());
+        assertEquals("clc-fill", json.path("layers").get(0).path("id").asText());
+        assertEquals(entry().href().toString(), json.path("sources").path("data").path("url").asText());
+        assertNull(PortolanStyleImporter.validateMapStyle(adapted, entry(), layer, 1));
     }
 
     @Test

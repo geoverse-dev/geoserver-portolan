@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.geoserver.platform.resource.FileSystemResourceStore;
 
 class PortolanSourceRepositoryTest {
     @TempDir
@@ -31,7 +32,8 @@ class PortolanSourceRepositoryTest {
 
     @Test
     void customSourcesSurviveARepositoryRestartAndCanBeEditedAndDeleted() {
-        PortolanSourceRepository repository = new PortolanSourceRepository(dataDirectory);
+        PortolanSourceRepository repository =
+                new PortolanSourceRepository(new FileSystemResourceStore(dataDirectory.toFile()));
         Instant checked = Instant.parse("2026-11-13T12:00:00Z");
         repository.add(new PortolanCatalogSource(
                 "local-test",
@@ -74,6 +76,11 @@ class PortolanSourceRepositoryTest {
         restarted.delete("local-test");
         assertFalse(restarted.list().stream().anyMatch(source -> source.id().equals("local-test")));
         assertTrue(Files.isRegularFile(dataDirectory.resolve("portolan/sources.properties")));
+    }
+
+    @Test
+    void rejectsAMissingResourceStore() {
+        assertThrows(IllegalArgumentException.class, () -> new PortolanSourceRepository((org.geoserver.platform.resource.ResourceStore) null));
     }
 
     @Test
