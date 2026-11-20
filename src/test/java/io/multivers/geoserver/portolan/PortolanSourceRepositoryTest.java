@@ -10,9 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import org.geoserver.platform.resource.FileSystemResourceStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.geoserver.platform.resource.FileSystemResourceStore;
 
 class PortolanSourceRepositoryTest {
     @TempDir
@@ -22,12 +22,18 @@ class PortolanSourceRepositoryTest {
     void cleanRepositoryContainsTheTwoEnabledBuiltInSources() {
         List<PortolanCatalogSource> sources = new PortolanSourceRepository(dataDirectory).list();
 
-        assertEquals(List.of("geomermaids", "portolan-registry"), sources.stream().map(PortolanCatalogSource::id).toList());
+        assertEquals(
+                List.of("geomermaids", "portolan-registry"),
+                sources.stream().map(PortolanCatalogSource::id).toList());
         assertTrue(sources.stream().allMatch(PortolanCatalogSource::enabled));
         assertTrue(sources.stream().allMatch(PortolanCatalogSource::builtIn));
         assertEquals(
                 URI.create(PortolanSourceRepository.GEOMERMAIDS_URL),
-                sources.stream().filter(source -> source.id().equals("geomermaids")).findFirst().orElseThrow().url());
+                sources.stream()
+                        .filter(source -> source.id().equals("geomermaids"))
+                        .findFirst()
+                        .orElseThrow()
+                        .url());
     }
 
     @Test
@@ -80,7 +86,9 @@ class PortolanSourceRepositoryTest {
 
     @Test
     void rejectsAMissingResourceStore() {
-        assertThrows(IllegalArgumentException.class, () -> new PortolanSourceRepository((org.geoserver.platform.resource.ResourceStore) null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new PortolanSourceRepository((org.geoserver.platform.resource.ResourceStore) null));
     }
 
     @Test
@@ -103,10 +111,11 @@ class PortolanSourceRepositoryTest {
                 "Unavailable"));
         repository.delete("geomermaids");
 
-        PortolanCatalogSource persisted = new PortolanSourceRepository(dataDirectory).list().stream()
-                .filter(source -> source.id().equals("geomermaids"))
-                .findFirst()
-                .orElseThrow();
+        PortolanCatalogSource persisted = new PortolanSourceRepository(dataDirectory)
+                .list().stream()
+                        .filter(source -> source.id().equals("geomermaids"))
+                        .findFirst()
+                        .orElseThrow();
         assertEquals("Geomermaids catalogs", persisted.name());
         assertEquals(URI.create(PortolanSourceRepository.GEOMERMAIDS_URL), persisted.url());
         assertEquals(PortolanSourceType.CATALOG, persisted.type());
@@ -123,10 +132,22 @@ class PortolanSourceRepositoryTest {
 
         assertThrows(IllegalArgumentException.class, () -> repository.add(valid));
         assertThrows(IllegalArgumentException.class, () -> repository.add(source("Bad ID", "https://example.test")));
-        assertThrows(IllegalArgumentException.class, () -> repository.add(source("ftp", "ftp://example.test/catalog.json")));
-        assertThrows(IllegalArgumentException.class, () -> repository.add(new PortolanCatalogSource(
-                "blank", " ", URI.create("https://example.test"), PortolanSourceType.CATALOG, true, false, null, null, null)));
-        assertThrows(IllegalArgumentException.class, () -> repository.update(source("missing", "https://example.test")));
+        assertThrows(
+                IllegalArgumentException.class, () -> repository.add(source("ftp", "ftp://example.test/catalog.json")));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> repository.add(new PortolanCatalogSource(
+                        "blank",
+                        " ",
+                        URI.create("https://example.test"),
+                        PortolanSourceType.CATALOG,
+                        true,
+                        false,
+                        null,
+                        null,
+                        null)));
+        assertThrows(
+                IllegalArgumentException.class, () -> repository.update(source("missing", "https://example.test")));
         assertThrows(IllegalArgumentException.class, () -> repository.setEnabled("missing", true));
     }
 
@@ -137,11 +158,12 @@ class PortolanSourceRepositoryTest {
         repository.setEnabled("custom", false);
         repository.delete("unknown");
 
-        assertFalse(new PortolanSourceRepository(dataDirectory).list().stream()
-                .filter(source -> source.id().equals("custom"))
-                .findFirst()
-                .orElseThrow()
-                .enabled());
+        assertFalse(new PortolanSourceRepository(dataDirectory)
+                .list().stream()
+                        .filter(source -> source.id().equals("custom"))
+                        .findFirst()
+                        .orElseThrow()
+                        .enabled());
     }
 
     private static PortolanCatalogSource source(String id, String url) {

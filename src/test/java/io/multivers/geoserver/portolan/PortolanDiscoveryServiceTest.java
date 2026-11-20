@@ -3,15 +3,14 @@ package io.multivers.geoserver.portolan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.net.URI;
+import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
-import java.nio.file.Files;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.portolan.RegistryCatalogEntry;
-import com.sun.net.httpserver.HttpServer;
 
 class PortolanDiscoveryServiceTest {
     @TempDir
@@ -19,7 +18,8 @@ class PortolanDiscoveryServiceTest {
 
     @Test
     void adaptsRegistryAndDirectCatalogSourcesToTheSameDocumentModel() throws Exception {
-        byte[] catalog = "{\"type\":\"Catalog\",\"id\":\"direct\",\"title\":\"Direct catalog\",\"links\":[]}".getBytes();
+        byte[] catalog =
+                "{\"type\":\"Catalog\",\"id\":\"direct\",\"title\":\"Direct catalog\",\"links\":[]}".getBytes();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/catalog.json", exchange -> {
             exchange.sendResponseHeaders(200, catalog.length);
@@ -66,8 +66,8 @@ class PortolanDiscoveryServiceTest {
     void rejectsUnknownAndDisabledSources() {
         PortolanSourceRepository sources = new PortolanSourceRepository(directory);
         sources.setEnabled("geomermaids", false);
-        PortolanDiscoveryService discovery = new PortolanDiscoveryService(
-                sources, new PortolanCatalogBrowser(), url -> List.of());
+        PortolanDiscoveryService discovery =
+                new PortolanDiscoveryService(sources, new PortolanCatalogBrowser(), url -> List.of());
 
         assertThrows(IllegalArgumentException.class, () -> discovery.openSource("missing"));
         assertThrows(IllegalStateException.class, () -> discovery.openSource("geomermaids"));

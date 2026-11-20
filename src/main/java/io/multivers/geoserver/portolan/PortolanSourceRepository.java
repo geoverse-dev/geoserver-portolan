@@ -26,12 +26,7 @@ public final class PortolanSourceRepository {
 
     private static final Pattern VALID_ID = Pattern.compile("[a-z0-9][a-z0-9._-]*");
     private static final List<PortolanCatalogSource> DEFAULTS = List.of(
-            source(
-                    "portolan-registry",
-                    "Portolan Registry",
-                    PORTOLAN_REGISTRY_URL,
-                    PortolanSourceType.REGISTRY,
-                    true),
+            source("portolan-registry", "Portolan Registry", PORTOLAN_REGISTRY_URL, PortolanSourceType.REGISTRY, true),
             source("geomermaids", "Geomermaids catalogs", GEOMERMAIDS_URL, PortolanSourceType.CATALOG, true));
 
     static final String CONFIGURATION_PATH = "portolan/sources.properties";
@@ -61,7 +56,8 @@ public final class PortolanSourceRepository {
             }
         }
         return sources.values().stream()
-                .sorted(Comparator.comparing(PortolanCatalogSource::builtIn).reversed()
+                .sorted(Comparator.comparing(PortolanCatalogSource::builtIn)
+                        .reversed()
                         .thenComparing(PortolanCatalogSource::name))
                 .toList();
     }
@@ -126,7 +122,10 @@ public final class PortolanSourceRepository {
     }
 
     private PortolanCatalogSource find(String id) {
-        return list().stream().filter(source -> source.id().equals(id)).findFirst().orElse(null);
+        return list().stream()
+                .filter(source -> source.id().equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
     private Properties load() {
@@ -148,16 +147,16 @@ public final class PortolanSourceRepository {
         }
     }
 
-    private static PortolanCatalogSource read(
-            Properties properties, String id, PortolanCatalogSource defaultSource) {
+    private static PortolanCatalogSource read(Properties properties, String id, PortolanCatalogSource defaultSource) {
         String prefix = "source." + id + ".";
         boolean builtIn = defaultSource != null;
         String name = properties.getProperty(prefix + "name", builtIn ? defaultSource.name() : id);
-        String url = properties.getProperty(prefix + "url", builtIn ? defaultSource.url().toString() : "");
-        PortolanSourceType type = PortolanSourceType.valueOf(
-                properties.getProperty(prefix + "type", builtIn ? defaultSource.type().name() : "CATALOG"));
-        boolean enabled = Boolean.parseBoolean(
-                properties.getProperty(prefix + "enabled", builtIn ? Boolean.toString(defaultSource.enabled()) : "true"));
+        String url = properties.getProperty(
+                prefix + "url", builtIn ? defaultSource.url().toString() : "");
+        PortolanSourceType type = PortolanSourceType.valueOf(properties.getProperty(
+                prefix + "type", builtIn ? defaultSource.type().name() : "CATALOG"));
+        boolean enabled = Boolean.parseBoolean(properties.getProperty(
+                prefix + "enabled", builtIn ? Boolean.toString(defaultSource.enabled()) : "true"));
         return new PortolanCatalogSource(
                 id,
                 name,
@@ -176,16 +175,18 @@ public final class PortolanSourceRepository {
         properties.setProperty(prefix + "url", source.url().toString());
         properties.setProperty(prefix + "type", source.type().name());
         properties.setProperty(prefix + "enabled", Boolean.toString(source.enabled()));
-        set(properties, prefix + "lastChecked", source.lastChecked() == null ? null : source.lastChecked().toString());
+        set(
+                properties,
+                prefix + "lastChecked",
+                source.lastChecked() == null ? null : source.lastChecked().toString());
         set(properties, prefix + "status", source.status());
         set(properties, prefix + "message", source.message());
     }
 
     private static void remove(Properties properties, String id) {
         String prefix = "source." + id + ".";
-        new ArrayList<>(properties.stringPropertyNames()).stream()
-                .filter(key -> key.startsWith(prefix))
-                .forEach(properties::remove);
+        new ArrayList<>(properties.stringPropertyNames())
+                .stream().filter(key -> key.startsWith(prefix)).forEach(properties::remove);
     }
 
     private static void set(Properties properties, String key, String value) {

@@ -8,7 +8,6 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,7 +89,7 @@ public class PortolanRegistryFacadeTest {
         Path catalog = root.resolve("catalog.json");
         Files.writeString(
                 catalog,
-                "{\"type\":\"Catalog\",\"id\":\"demo\",\"links\":[{\"rel\":\"child\",\"href\":\"collection.json\"}]}" );
+                "{\"type\":\"Catalog\",\"id\":\"demo\",\"links\":[{\"rel\":\"child\",\"href\":\"collection.json\"}]}");
         PortolanRegistryFacade facade = new PortolanRegistryFacade(new CatalogImpl());
 
         PortolanPublicationPlan catalogPlan = facade.planDocument(catalog.toUri(), "target", false);
@@ -107,9 +106,8 @@ public class PortolanRegistryFacadeTest {
         Path item = temporaryFolder.newFile("item.json").toPath();
         Files.writeString(item, "{\"type\":\"Feature\",\"id\":\"one\",\"links\":[]}");
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new PortolanRegistryFacade(new CatalogImpl()).planDocument(item.toUri(), "target", false));
+        assertThrows(IllegalArgumentException.class, () -> new PortolanRegistryFacade(new CatalogImpl())
+                .planDocument(item.toUri(), "target", false));
     }
 
     @Test

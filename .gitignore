@@ -1,2 +1,3 @@
 .spotless-index
+.flattened-pom.xml
 target/

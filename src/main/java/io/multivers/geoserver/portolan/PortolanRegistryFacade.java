@@ -1,8 +1,8 @@
 package io.multivers.geoserver.portolan;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -15,6 +15,7 @@ public final class PortolanRegistryFacade {
     private final PortolanPlanner planner;
     private final Function<PortolanPublicationPlan, PortolanProvisionResult> provision;
     private final RegistryAccess registry;
+    private final PortolanStylePlanAnalyzer stylePlans;
 
     public PortolanRegistryFacade(Catalog catalog) {
         this(catalog, new PortolanStoreReadiness());
@@ -34,6 +35,7 @@ public final class PortolanRegistryFacade {
         this.planner = planner;
         this.provision = provision;
         this.registry = registry;
+        this.stylePlans = new PortolanStylePlanAnalyzer();
     }
 
     public List<RegistryCatalogEntry> listCatalogs(String registryUrl) {
@@ -47,7 +49,7 @@ public final class PortolanRegistryFacade {
     public PortolanPublicationPlan planRegistryCatalog(
             String registryUrl, String catalogId, String workspaceName, boolean importDefaultStyles) {
         Path localCatalog = download(registryUrl, catalogId);
-        return planner.plan(localCatalog, workspaceName, importDefaultStyles);
+        return stylePlans.analyze(planner.plan(localCatalog, workspaceName, importDefaultStyles));
     }
 
     public PortolanProvisionResult provisionRegistryCatalog(
@@ -66,11 +68,10 @@ public final class PortolanRegistryFacade {
     }
 
     /** Plans either a full catalog or one directly selected collection. */
-    public PortolanPublicationPlan planDocument(
-            URI documentUri, String workspaceName, boolean importDefaultStyles) {
+    public PortolanPublicationPlan planDocument(URI documentUri, String workspaceName, boolean importDefaultStyles) {
         PortolanBrowserDocument document = new PortolanCatalogBrowser().open(documentUri);
         if (document.kind() == PortolanDocumentKind.CATALOG) {
-            return planner.plan(documentUri, workspaceName, importDefaultStyles);
+            return stylePlans.analyze(planner.plan(documentUri, workspaceName, importDefaultStyles));
         }
         if (document.kind() != PortolanDocumentKind.COLLECTION) {
             throw new IllegalArgumentException("Only STAC catalogs and collections can be planned");
@@ -86,8 +87,8 @@ public final class PortolanRegistryFacade {
                             + collectionId
                             + "\",\"links\":[{\"rel\":\"child\",\"href\":\""
                             + href
-                            + "\"}]}" );
-            return planner.plan(wrapper, workspaceName, importDefaultStyles);
+                            + "\"}]}");
+            return stylePlans.analyze(planner.plan(wrapper, workspaceName, importDefaultStyles));
         } catch (Exception e) {
             throw new IllegalStateException("Cannot plan selected Portolan collection " + documentUri, e);
         } finally {

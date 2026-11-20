@@ -43,9 +43,7 @@ public final class PortolanPlanner {
 
     public PortolanPublicationPlan plan(Path catalogPath, String workspaceName, boolean importDefaultStyles) {
         return plan(
-                PortolanCatalog.open(catalogPath, StacReaderBackend.LIGHTWEIGHT),
-                workspaceName,
-                importDefaultStyles);
+                PortolanCatalog.open(catalogPath, StacReaderBackend.LIGHTWEIGHT), workspaceName, importDefaultStyles);
     }
 
     public PortolanPublicationPlan plan(URI catalogUri, String workspaceName) {
@@ -54,9 +52,7 @@ public final class PortolanPlanner {
 
     public PortolanPublicationPlan plan(URI catalogUri, String workspaceName, boolean importDefaultStyles) {
         return plan(
-                PortolanCatalog.open(catalogUri, StacReaderBackend.LIGHTWEIGHT),
-                workspaceName,
-                importDefaultStyles);
+                PortolanCatalog.open(catalogUri, StacReaderBackend.LIGHTWEIGHT), workspaceName, importDefaultStyles);
     }
 
     public PortolanPublicationPlan plan(PortolanCatalog portolanCatalog, String workspaceName) {

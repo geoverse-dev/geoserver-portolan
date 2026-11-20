@@ -1,5 +1,6 @@
 package io.multivers.geoserver.portolan;
 
+import java.io.Serializable;
 import java.net.URI;
 import java.time.Instant;
 
@@ -13,7 +14,8 @@ public record PortolanCatalogSource(
         boolean builtIn,
         Instant lastChecked,
         String status,
-        String message) {
+        String message)
+        implements Serializable {
 
     public PortolanCatalogSource withEnabled(boolean value) {
         return new PortolanCatalogSource(id, name, url, type, value, builtIn, lastChecked, status, message);

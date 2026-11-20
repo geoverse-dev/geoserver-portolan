@@ -1,10 +1,10 @@
 package io.multivers.geoserver.portolan;
 
 import java.net.URI;
-import java.util.List;
-import java.util.Locale;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.portolan.PortolanRegistry;
@@ -47,6 +47,12 @@ public final class PortolanDiscoveryService {
         return sources.list();
     }
 
+    /** Expands a selected catalog into the assets declared by all descendant collections. */
+    public List<PortolanAssetView> importAssets(URI document) {
+        accessPolicy.validate(document);
+        return browser.importAssets(document);
+    }
+
     public PortolanBrowserDocument openSource(String sourceId) {
         PortolanCatalogSource source = source(sourceId);
         if (!source.enabled()) throw new IllegalStateException("Portolan source is disabled: " + sourceId);
@@ -84,7 +90,8 @@ public final class PortolanDiscoveryService {
         if (query == null || query.isBlank()) return document.children();
         String expected = query.toLowerCase(Locale.ROOT);
         return document.children().stream()
-                .filter(link -> link.title() != null && link.title().toLowerCase(Locale.ROOT).contains(expected))
+                .filter(link -> link.title() != null
+                        && link.title().toLowerCase(Locale.ROOT).contains(expected))
                 .toList();
     }
 

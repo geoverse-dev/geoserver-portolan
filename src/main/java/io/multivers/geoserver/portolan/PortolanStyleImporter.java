@@ -265,7 +265,7 @@ final class PortolanStyleImporter {
                 }
             }
         }
-        if (matching.isEmpty() || matching.size() == root.path("layers").size()) {
+        if (matching.isEmpty()) {
             return content;
         }
         ObjectNode adapted = root.deepCopy();
@@ -274,12 +274,76 @@ final class PortolanStyleImporter {
         if (sources instanceof ObjectNode sourceObjects) {
             for (String sourceName : usedSources) {
                 JsonNode source = sourceObjects.path(sourceName);
-                if (source instanceof ObjectNode sourceObject && sourceObject.path("url").isTextual()) {
+                if (source instanceof ObjectNode sourceObject
+                        && sourceObject.path("url").isTextual()) {
                     sourceObject.put("url", entry.href().normalize().toString());
                 }
             }
         }
+        protectNullableMatchInputs(adapted);
         return JSON.writeValueAsString(adapted);
+    }
+
+    /** Makes Mapbox match expressions honor their fallback when a nullable feature attribute is absent. */
+    private static void protectNullableMatchInputs(JsonNode node) {
+        if (node instanceof ArrayNode array) {
+            if (array.size() >= 4
+                    && array.get(0).isTextual()
+                    && "match".equals(array.get(0).asText())
+                    && array.get(1) instanceof ArrayNode input
+                    && input.size() >= 2
+                    && input.get(0).isTextual()
+                    && "get".equals(input.get(0).asText())) {
+                ArrayNode coalesce = JSON.createArrayNode();
+                coalesce.add("coalesce");
+                coalesce.add(input.deepCopy());
+                if (array.get(2).isNumber()) coalesce.add(-9.223372036854776E18);
+                else coalesce.add("");
+                array.set(1, coalesce);
+            }
+            array.forEach(PortolanStyleImporter::protectNullableMatchInputs);
+        } else if (node.isObject()) {
+            node.elements().forEachRemaining(PortolanStyleImporter::protectNullableMatchInputs);
+        }
+    }
+
+    static String validatePlannedStyleMapping(String content, URI styleUri, PortolanPublicationEntry entry)
+            throws JsonProcessingException {
+        JsonNode root = JSON.readTree(content);
+        String sourceError = validateStyleSource(content, styleUri, entry);
+        if (sourceError == null) return null;
+        Set<String> sourceLayers = new HashSet<>();
+        root.path("layers").forEach(layer -> {
+            if (layer.path("source-layer").isTextual())
+                sourceLayers.add(layer.path("source-layer").asText());
+        });
+        if (sourceLayers.isEmpty()
+                || sourceLayers.stream().anyMatch(sourceLayer -> {
+                    String normalized = sourceLayer.toLowerCase(java.util.Locale.ROOT);
+                    return plannedTargetNames(entry).stream()
+                            .anyMatch(target -> target.equals(normalized)
+                                    || target.contains(normalized)
+                                    || normalized.contains(target));
+                })) {
+            return null;
+        }
+        return sourceLayers.size() == 1
+                ? "default style targets source-layer "
+                        + sourceLayers.iterator().next() + ", not this asset"
+                : "default style targets different source-layers: " + String.join(", ", sourceLayers);
+    }
+
+    private static Set<String> plannedTargetNames(PortolanPublicationEntry entry) {
+        Set<String> names = new HashSet<>();
+        names.add(entry.collectionId().toLowerCase(java.util.Locale.ROOT));
+        names.add(entry.layerName().toLowerCase(java.util.Locale.ROOT));
+        String path = entry.href().getPath();
+        if (path != null && !path.isBlank()) {
+            String filename = path.substring(path.lastIndexOf('/') + 1);
+            int extension = filename.lastIndexOf('.');
+            names.add((extension > 0 ? filename.substring(0, extension) : filename).toLowerCase(java.util.Locale.ROOT));
+        }
+        return names;
     }
 
     private static Set<String> targetNames(PortolanPublicationEntry entry, LayerInfo layer) {

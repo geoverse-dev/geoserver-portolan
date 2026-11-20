@@ -10,11 +10,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.multivers.geoserver.portolan.PortolanGeoParquetStore;
 import io.multivers.geoserver.portolan.PortolanAssetView;
 import io.multivers.geoserver.portolan.PortolanBrowserDocument;
 import io.multivers.geoserver.portolan.PortolanDocumentKind;
 import io.multivers.geoserver.portolan.PortolanDocumentMetadata;
+import io.multivers.geoserver.portolan.PortolanGeoParquetStore;
+import io.multivers.geoserver.portolan.PortolanNavigationLink;
 import io.multivers.geoserver.portolan.PortolanPlanAction;
 import io.multivers.geoserver.portolan.PortolanProvisionResult;
 import io.multivers.geoserver.portolan.PortolanPublicationEntry;
@@ -159,6 +160,146 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
     }
 
     @Test
+    public void rendersExtendedCollectionMetadataAndProviderDetails() {
+        login();
+        TestPage page = new TestPage(
+                mock(PortolanRegistryFacade.class),
+                new PortolanStoreReadiness(name -> true, className -> true),
+                new PortolanStyleReadiness(List::of));
+        page.show(
+                new PortolanBrowserDocument(
+                        URI.create("https://example.test/roads/collection.json"),
+                        PortolanDocumentKind.COLLECTION,
+                        "roads",
+                        "Road network",
+                        "A federated road collection",
+                        List.of(),
+                        new PortolanDocumentMetadata(
+                                "ODbL-1.0",
+                                List.of("Fallback provider"),
+                                List.of("roads"),
+                                List.of(-1d, -2d, 3d, 4d),
+                                null,
+                                null,
+                                null,
+                                List.of(new PortolanAssetView(
+                                        "data",
+                                        URI.create("https://example.test/roads.parquet"),
+                                        "application/vnd.apache.parquet",
+                                        List.of("data"),
+                                        "Road data",
+                                        "GeoParquet representation")),
+                                """
+                        {
+                          "data_version":"2026-11",
+                          "attribution":"Example attribution",
+                          "updated":"2026-11-19T00:00:00Z",
+                          "checked":"2026-11-20T00:00:00Z",
+                          "providers":[{"name":"Provider A","roles":["producer","licensor"],
+                            "description":"Produces the dataset","url":"https://provider.example"}],
+                          "partition:file_count":48,
+                          "partition:scheme":"hive",
+                          "partition:strategy":"attribute",
+                          "partition:keys":[{"name":"country","type":"string"}],
+                          "partition:glob":"country=*/roads.parquet",
+                          "table:row_count":2375406,
+                          "table:primary_geometry":"Shape",
+                          "table:columns":[{"name":"Shape","type":"GEOMETRY","description":"Road geometry"}],
+                          "links":[
+                            {"rel":"self","href":"collection.json"},
+                            {"rel":"about","href":"README.md","title":"Dataset README"},
+                            {"rel":"alternate","title":"Missing href"}
+                          ]
+                        }
+                        """)));
+
+        tester.startPage(page);
+
+        tester.assertVisible("form:collectionMetadata");
+        tester.assertModelValue("form:collectionMetadata:providers:0:providerName", "Provider A");
+        tester.assertModelValue("form:collectionMetadata:providers:0:providerRoles", "producer, licensor");
+        tester.assertModelValue("form:collectionMetadata:providers:0:providerDescription", "Produces the dataset");
+        tester.assertModelValue("form:collectionMetadata:metadataAttribution", "Example attribution");
+        tester.assertModelValue("form:collectionMetadata:metadataVersion", "2026-11");
+        tester.assertModelValue("form:collectionMetadata:assetCount", "1");
+        tester.assertModelValue("form:collectionMetadata:importableAssetCount", "1");
+        tester.assertModelValue("form:collectionMetadata:fileCount", "48");
+        tester.assertModelValue("form:collectionMetadata:rowCount", "2375406");
+        tester.assertModelValue("form:collectionMetadata:primaryGeometry", "Shape");
+        tester.assertModelValue("form:collectionMetadata:partitionKeys", "country (string)");
+        tester.assertModelValue("form:collectionMetadata:columns:0:columnName", "Shape");
+        tester.assertModelValue("form:collectionMetadata:columns:0:columnType", "GEOMETRY");
+        tester.assertVisible("form:resourceSection");
+        tester.assertModelValue("form:resourceSection:resourceCount", "1");
+        tester.assertModelValue("form:resourceSection:resources:0:resourceRelation", "about");
+    }
+
+    @Test
+    public void hidesCollectionSpecificMetadataForCatalogDocuments() {
+        login();
+        TestPage page = new TestPage(
+                mock(PortolanRegistryFacade.class),
+                new PortolanStoreReadiness(name -> true, className -> true),
+                new PortolanStyleReadiness(List::of));
+        page.show(new PortolanBrowserDocument(
+                URI.create("https://example.test/catalog.json"),
+                PortolanDocumentKind.CATALOG,
+                "root",
+                "Root catalog",
+                "Catalog navigation",
+                List.of(),
+                new PortolanDocumentMetadata(
+                        null, List.of(), List.of(), List.of(), null, null, null, List.of(), "{}")));
+
+        tester.startPage(page);
+
+        tester.assertInvisible("form:collectionMetadata");
+    }
+
+    @Test
+    public void offersImportForANestedCatalogAndPlansAllItsCollections() {
+        URI catalog = URI.create("https://example.test/nl/catalog.json");
+        URI parquet = URI.create("https://example.test/nl/roads.parquet");
+        PortolanRegistryFacade facade = mock(PortolanRegistryFacade.class);
+        when(facade.planDocument(any(), anyString(), anyBoolean()))
+                .thenReturn(new PortolanPublicationPlan(
+                        "nl",
+                        catalog.toString(),
+                        "target",
+                        List.of(entry("roads", PortolanPlanAction.CREATE, null, parquet))));
+        login();
+        TestPage page = new TestPage(
+                facade,
+                new PortolanStoreReadiness(name -> true, className -> true),
+                new PortolanStyleReadiness(List::of));
+        page.show(new PortolanBrowserDocument(
+                catalog,
+                PortolanDocumentKind.CATALOG,
+                "nl",
+                "Portolan NL",
+                "Nested catalogs",
+                List.of(new PortolanNavigationLink(
+                        "child",
+                        URI.create("https://example.test/nl/roads/catalog.json"),
+                        "Roads",
+                        "application/json")),
+                new PortolanDocumentMetadata(
+                        null, List.of(), List.of(), List.of(), null, null, null, List.of(), "{}")));
+        page.setImportAssets(List.of(new PortolanAssetView(
+                "data", parquet, "application/x-parquet", List.of("data"), "Road data", null, "roads", "Roads")));
+        tester.startPage(page);
+
+        tester.assertVisible("form:importAction");
+        tester.assertEnabled("form:planCurrent");
+        FormTester form = tester.newFormTester("form");
+        form.select("workspace", 0);
+        form.submit("planCurrent");
+        assertTrue(tester.getComponentFromLastRenderedPage("form:output")
+                .getDefaultModelObjectAsString()
+                .contains(parquet.toString()));
+    }
+
+    @Test
     public void plansOnlySelectedImportableAssets() {
         URI parquet = URI.create("https://example.test/roads.parquet");
         URI thumbnail = URI.create("https://example.test/roads.png");
@@ -193,7 +334,12 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
                         null,
                         List.of(
                                 new PortolanAssetView(
-                                        "data", parquet, "application/vnd.apache.parquet", List.of("data"), "Data", null),
+                                        "data",
+                                        parquet,
+                                        "application/vnd.apache.parquet",
+                                        List.of("data"),
+                                        "Data",
+                                        null),
                                 new PortolanAssetView(
                                         "thumbnail", thumbnail, "image/png", List.of("thumbnail"), "Preview", null)),
                         "{}")));
@@ -221,6 +367,19 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         assertTrue(rendered.contains("GeoParquet: AVAILABLE"));
         assertTrue(rendered.contains("PMTiles: MISSING"));
         assertTrue(rendered.contains("Install gs-pmtiles-store."));
+    }
+
+    @Test
+    public void classifiesOnlyGeoServerImportableAssetFormats() {
+        assertEquals("parquet", PortolanPage.importableFormat(asset("data.parquet", null)));
+        assertEquals("cog", PortolanPage.importableFormat(asset("ortho.tif", "image/tiff; application=geotiff")));
+        assertEquals("pmtiles", PortolanPage.importableFormat(asset("map.pmtiles", null)));
+        assertEquals("other", PortolanPage.importableFormat(asset("thumbnail.png", "image/png")));
+    }
+
+    private static PortolanAssetView asset(String file, String mediaType) {
+        return new PortolanAssetView(
+                file, URI.create("https://example.test/" + file), mediaType, List.of("data"), file, null);
     }
 
     @Test

@@ -227,7 +227,7 @@ public class PortolanStyleImporterTest {
     }
 
     @Test
-    public void assignsAStyleOnlyToTheAssetDeclaredAsItsSource() {
+    public void adaptsACollectionStyleToEachCompatiblePublishedRepresentation() {
         CatalogFixture fixture = catalogFixture(null);
         String content =
                 """
@@ -244,8 +244,7 @@ public class PortolanStyleImporterTest {
                 fixture.workspace,
                 layer());
 
-        assertEquals(PortolanStyleResultStatus.SKIPPED_UNSUPPORTED, parquet.status());
-        assertTrue(parquet.reason().contains("different asset"));
+        assertEquals(PortolanStyleResultStatus.IMPORTED, parquet.status());
         assertEquals(PortolanStyleResultStatus.IMPORTED, pmtiles.status());
     }
 
@@ -358,8 +357,29 @@ public class PortolanStyleImporterTest {
 
         assertEquals(1, json.path("layers").size());
         assertEquals("clc-fill", json.path("layers").get(0).path("id").asText());
-        assertEquals(entry().href().toString(), json.path("sources").path("data").path("url").asText());
+        assertEquals(
+                entry().href().toString(),
+                json.path("sources").path("data").path("url").asText());
         assertNull(PortolanStyleImporter.validateMapStyle(adapted, entry(), layer, 1));
+    }
+
+    @Test
+    public void protectsStringMatchExpressionsFromNullableFeatureAttributes() throws Exception {
+        String nullableMatch =
+                """
+                {"version":8,
+                 "sources":{"data":{"type":"vector","url":"pmtiles://https://example.test/roads.pmtiles"}},
+                 "layers":[{"id":"roads","type":"fill","source":"data","source-layer":"roads",
+                   "paint":{"fill-color":["match",["get","RISK_RATNG"],"Very Low","#4575b4","#cccccc"]}}]}
+                """;
+
+        JsonNode adapted =
+                new ObjectMapper().readTree(PortolanStyleImporter.adaptMapStyle(nullableMatch, entry(), layer()));
+        JsonNode input = adapted.at("/layers/0/paint/fill-color/1");
+
+        assertEquals("coalesce", input.get(0).asText());
+        assertEquals("get", input.get(1).get(0).asText());
+        assertEquals("", input.get(2).asText());
     }
 
     @Test
