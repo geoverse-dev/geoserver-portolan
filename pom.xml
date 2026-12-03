@@ -9,10 +9,10 @@
     <relativePath>../pom.xml</relativePath>
   </parent>
 
-  <groupId>io.multivers.geoserver</groupId>
+  <groupId>dev.geoverse.geoserver</groupId>
   <artifactId>geoserver-portolan</artifactId>
   <packaging>jar</packaging>
-  <name>Multivers GeoServer Portolan module</name>
+  <name>Geoverse GeoServer Portolan module</name>
   <description>Native Portolan registry and catalog provisioning for GeoServer.</description>
 
   <dependencies>
@@ -53,9 +53,9 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
-      <groupId>org.portolan</groupId>
+      <groupId>dev.geoverse.portolan</groupId>
       <artifactId>portolan-java</artifactId>
-      <version>0.1.7</version>
+      <version>1.0.0-RC4</version>
     </dependency>
     <dependency>
       <groupId>org.mockito</groupId>

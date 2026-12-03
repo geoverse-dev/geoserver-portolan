@@ -16,7 +16,7 @@ Add the submodule from the GeoServer repository:
 
 ```bash
 git checkout geoserver-portolan
-git submodule add git@github.com:jemacchi/geoserver-portolan.git src/community/portolan
+git submodule add git@github.com:geoverse-dev/geoserver-portolan.git src/community/portolan
 ```
 
 Then add `portolan` to `src/community/pom.xml` as a module.
@@ -37,19 +37,19 @@ The page appears as `Portolan` in the Utilities menu.
 The module uses these Maven coordinates:
 
 ```text
-io.multivers.geoserver:geoserver-portolan
+dev.geoverse.geoserver:geoserver-portolan
 ```
 
-Its Java API starts at `io.multivers.geoserver.portolan`.
+Its Java API starts at `dev.geoverse.geoserver.portolan`.
 
 ## Dependency on portolan-java
 
 The module depends on:
 
 ```xml
-<groupId>org.portolan</groupId>
+<groupId>dev.geoverse.portolan</groupId>
 <artifactId>portolan-java</artifactId>
-<version>0.1.7</version>
+<version>1.0.0-RC4</version>
 ```
 
 Install the released JAR locally before building GeoServer if GitHub Packages is
@@ -57,15 +57,15 @@ not configured in your Maven settings. Install the release asset with explicit
 release coordinates:
 
 ```bash
-gh release download v0.1.7 \
+gh release download v1.0.0-RC4 \
   --repo geoverse-dev/portolan-java \
-  --pattern 'portolan-java-0.1.7.jar' \
-  --dir /tmp/portolan-java-0.1.7
+  --pattern 'portolan-java-1.0.0-RC4.jar' \
+  --dir /tmp/portolan-java-1.0.0-RC4
 mvn install:install-file \
-  -Dfile=/tmp/portolan-java-0.1.7/portolan-java-0.1.7.jar \
-  -DgroupId=org.portolan \
+  -Dfile=/tmp/portolan-java-1.0.0-RC4/portolan-java-1.0.0-RC4.jar \
+  -DgroupId=dev.geoverse.portolan \
   -DartifactId=portolan-java \
-  -Dversion=0.1.7 \
+  -Dversion=1.0.0-RC4 \
   -Dpackaging=jar \
   -DgeneratePom=true
 ```

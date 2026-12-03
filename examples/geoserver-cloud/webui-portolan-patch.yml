@@ -18,7 +18,7 @@ spec:
             - |
               apk add --no-cache curl unzip
               archive="geoserver-portolan-${PORTOLAN_VERSION}-cloud.zip"
-              release_url="https://github.com/jemacchi/geoserver-portolan/releases"
+              release_url="https://github.com/geoverse-dev/geoserver-portolan/releases"
               curl --fail --location --retry 3 \
                 "${release_url}/download/v${PORTOLAN_VERSION}/${archive}" \
                 --output "/tmp/${archive}"

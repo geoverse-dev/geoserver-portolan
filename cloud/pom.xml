@@ -4,13 +4,13 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>io.multivers.geoserver</groupId>
+  <groupId>dev.geoverse.geoserver</groupId>
   <artifactId>geoserver-portolan-cloud</artifactId>
   <version>${revision}</version>
   <packaging>jar</packaging>
-  <name>Multivers GeoServer Portolan Cloud adapter</name>
+  <name>Geoverse GeoServer Portolan Cloud adapter</name>
   <description>Spring Boot auto-configuration for GeoServer Portolan on GeoServer Cloud.</description>
-  <url>https://github.com/jemacchi/geoserver-portolan</url>
+  <url>https://github.com/geoverse-dev/geoserver-portolan</url>
 
   <properties>
     <revision>0.3.7-SNAPSHOT</revision>

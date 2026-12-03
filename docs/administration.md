@@ -169,7 +169,7 @@ These values identify the source catalog, collection, and asset.
 
 ## Logs
 
-GeoServer logs each planning and provisioning step under `io.multivers.geoserver.portolan`.
+GeoServer logs each planning and provisioning step under `dev.geoverse.geoserver.portolan`.
 The messages include the catalog ID, workspace, collection, format, store, action, bounds, and layer result.
 Style import messages include the per-layer state and a concise reason.
 

@@ -14,8 +14,8 @@
       <scope>runtime</scope>
       <unpack>false</unpack>
       <includes>
-        <include>io.multivers.geoserver:geoserver-portolan</include>
-        <include>org.portolan:portolan-java</include>
+        <include>dev.geoverse.geoserver:geoserver-portolan</include>
+        <include>dev.geoverse.portolan:portolan-java</include>
       </includes>
     </dependencySet>
   </dependencySets>

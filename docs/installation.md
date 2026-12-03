@@ -41,7 +41,7 @@ cp /path/to/geoserver-portolan/examples/vanilla/Dockerfile .
 
 export PORTOLAN_VERSION=<release-version-without-v>
 curl --fail --location --remote-name \
-  "https://github.com/jemacchi/geoserver-portolan/releases/download/v${PORTOLAN_VERSION}/geoserver-portolan-${PORTOLAN_VERSION}-full.zip"
+  "https://github.com/geoverse-dev/geoserver-portolan/releases/download/v${PORTOLAN_VERSION}/geoserver-portolan-${PORTOLAN_VERSION}-full.zip"
 ```
 
 Build the image with the GeoServer version used by that Portolan release:

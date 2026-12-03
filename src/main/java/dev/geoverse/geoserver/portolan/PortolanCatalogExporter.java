@@ -1,0 +1,422 @@
+package dev.geoverse.geoserver.portolan;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.LayerInfo;
+import org.geoserver.catalog.ResourceInfo;
+import org.geoserver.catalog.WorkspaceInfo;
+import org.geotools.geometry.jts.ReferencedEnvelope;
+import dev.geoverse.portolan.PortolanAuthoring;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Builds a static catalog from selected GeoServer workspaces. */
+public final class PortolanCatalogExporter {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String README =
+            """
+            # GeoServer catalog export
+
+            GeoServer generated this static catalog from selected workspaces.
+            Service URLs refer to the public GeoServer endpoint configured during export.
+            """;
+    private static final String AGENTS =
+            """
+            # Catalog guidance
+
+            Read catalog.json first. Follow child links to workspaces and collections.
+            Treat WMS and WFS URLs as service access. Do not infer original storage credentials.
+            """;
+    private static final String VALIDATION =
+            """
+            # Validate this export
+
+            Run `uvx rashid check --no-data . --json` after extracting the ZIP.
+
+            A strict export must report `passed: true` when its remote assets meet the selected checks.
+            For a STAC export, inspect `validator.passes` for `structural`.
+            Rashid still runs Portolan metadata rules, so its overall result can be false for valid STAC.
+            """;
+
+    private final Catalog catalog;
+
+    public PortolanCatalogExporter(Catalog catalog) {
+        this.catalog = catalog;
+    }
+
+    public PortolanExportResult export(PortolanExportRequest request) {
+        List<String> warnings = new ArrayList<>();
+        List<PortolanAuthoring.ManagedDocument> documents = new ArrayList<>();
+        List<PortolanAuthoring.Documentation> documentation = new ArrayList<>();
+        documents.add(new PortolanAuthoring.ManagedDocument(
+                "catalog.json",
+                catalog("geoserver", "GeoServer catalog", "Selected GeoServer workspaces."),
+                null,
+                null));
+        documentation.addAll(documentation("catalog.json", ""));
+
+        Set<String> selected = new LinkedHashSet<>(request.workspaces());
+        for (String workspaceName : selected) {
+            WorkspaceInfo workspace = catalog.getWorkspaceByName(workspaceName);
+            if (workspace == null) {
+                throw new IllegalArgumentException("Workspace does not exist: " + workspaceName);
+            }
+            String workspaceKey = safeSegment(workspaceName) + "/catalog.json";
+            documents.add(new PortolanAuthoring.ManagedDocument(
+                    workspaceKey,
+                    catalog(workspaceName, workspaceName, "Published layers in the " + workspaceName + " workspace."),
+                    "catalog.json",
+                    "child"));
+            addLink(documents.get(0).document(), "child", workspaceKey, "application/json", workspaceName);
+            documentation.addAll(documentation(workspaceKey, safeSegment(workspaceName) + "/"));
+            for (LayerInfo layer : layers(workspaceName)) {
+                PortolanAuthoring.ManagedDocument entry =
+                        collection(request, workspaceKey, workspaceName, layer, warnings);
+                documents.add(entry);
+                PortolanAuthoring.ManagedDocument workspaceDocument = documents.stream()
+                        .filter(value -> workspaceKey.equals(value.key()))
+                        .findFirst()
+                        .orElseThrow();
+                addLink(
+                        workspaceDocument.document(),
+                        "child",
+                        relative(workspaceKey, entry.key()),
+                        "application/json",
+                        entry.document().path("title").asText());
+                String prefix = entry.key().substring(0, entry.key().lastIndexOf('/') + 1);
+                documentation.addAll(documentation(entry.key(), prefix));
+            }
+        }
+
+        Map<String, byte[]> files;
+        if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0) {
+            PortolanAuthoring.CatalogGraph graph =
+                    new PortolanAuthoring.CatalogGraph("0.3.0", documents, documentation);
+            files = operations(new PortolanAuthoring.Planner().plan(graph));
+        } else {
+            files = flexibleFiles(documents, documentation);
+        }
+        files.put("VALIDATION.md", VALIDATION.getBytes(StandardCharsets.UTF_8));
+        return new PortolanExportResult(zip(files), warnings);
+    }
+
+    private PortolanAuthoring.ManagedDocument collection(
+            PortolanExportRequest request, String parent, String workspace, LayerInfo layer, List<String> warnings) {
+        ResourceInfo resource = layer.getResource();
+        String name = resource.getName();
+        ObjectNode collection = JSON.createObjectNode();
+        collection.put("type", "Collection");
+        collection.put("stac_version", "1.1.0");
+        collection.put("id", safeSegment(workspace + "-" + name).toLowerCase(Locale.ROOT));
+        collection.put("title", present(resource.getTitle(), name));
+        collection.put("description", present(resource.getAbstract(), "GeoServer layer " + workspace + ":" + name));
+        collection.put("license", request.mode() == PortolanExportMode.PORTOLAN_0_3_0 ? request.license() : "other");
+        if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0) {
+            ObjectNode provider = JSON.createObjectNode();
+            provider.put("name", request.producer());
+            provider.put("url", request.publicBaseUrl().toString());
+            provider.set("roles", JSON.createArrayNode().add("producer").add("host"));
+            collection.set("providers", JSON.createArrayNode().add(provider));
+        }
+        collection.set("extent", extent(resource.getLatLonBoundingBox()));
+        collection.set("links", serviceLinks(request, workspace));
+        ObjectNode assets = JSON.createObjectNode();
+        if (request.mode() == PortolanExportMode.STAC && request.includeWfs()) {
+            assets.set(
+                    "wfs",
+                    describedAsset(
+                            wfs(request.publicBaseUrl(), workspace, name),
+                            "application/geo+json",
+                            "GeoServer WFS",
+                            "Features served by GeoServer.",
+                            "data"));
+        }
+        if (request.mode() == PortolanExportMode.STAC && request.includeWms()) {
+            assets.set(
+                    "wms",
+                    describedAsset(
+                            wms(request.publicBaseUrl(), workspace, name, resource.getLatLonBoundingBox()),
+                            "image/png",
+                            "GeoServer WMS",
+                            "Rendered map served by GeoServer.",
+                            "visual"));
+        }
+        String source = source(resource);
+        if (request.includePublicSources() && source != null) {
+            if (publicUri(source)) {
+                assets.set(
+                        "source",
+                        describedAsset(
+                                source,
+                                mediaType(source),
+                                "Published source",
+                                "Public source registered by GeoServer.",
+                                "data",
+                                "source"));
+            } else {
+                warnings.add(workspace + ":" + name + " source was omitted because it is not a public HTTPS URL.");
+            }
+        }
+        if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0
+                && (!request.includePublicSources() || source == null || !publicUri(source))) {
+            throw new IllegalArgumentException(
+                    "Layer " + workspace + ":" + name + " has no public Portolan-compatible source asset.");
+        }
+        collection.set("assets", assets);
+        String key = safeSegment(workspace) + "/" + safeSegment(name) + "/collection.json";
+        return new PortolanAuthoring.ManagedDocument(key, collection, parent, "child");
+    }
+
+    private List<LayerInfo> layers(String workspace) {
+        return catalog.getLayers().stream()
+                .filter(LayerInfo::enabled)
+                .filter(layer ->
+                        layer.getResource() != null && layer.getResource().getNamespace() != null)
+                .filter(layer ->
+                        workspace.equals(layer.getResource().getNamespace().getPrefix()))
+                .sorted((left, right) -> left.getResource()
+                        .getName()
+                        .compareTo(right.getResource().getName()))
+                .toList();
+    }
+
+    private static ObjectNode catalog(String id, String title, String description) {
+        ObjectNode value = JSON.createObjectNode();
+        value.put("type", "Catalog");
+        value.put("stac_version", "1.1.0");
+        value.put("id", id);
+        value.put("title", title);
+        value.put("description", description);
+        value.set("links", JSON.createArrayNode());
+        if ("geoserver".equals(id)) {
+            addLink(value, "root", "catalog.json", "application/json", title);
+        }
+        return value;
+    }
+
+    private static ObjectNode extent(ReferencedEnvelope bounds) {
+        double minX = bounds == null || bounds.isEmpty() ? -180 : bounds.getMinX();
+        double minY = bounds == null || bounds.isEmpty() ? -90 : bounds.getMinY();
+        double maxX = bounds == null || bounds.isEmpty() ? 180 : bounds.getMaxX();
+        double maxY = bounds == null || bounds.isEmpty() ? 90 : bounds.getMaxY();
+        ObjectNode extent = JSON.createObjectNode();
+        ObjectNode spatial = JSON.createObjectNode();
+        ArrayNode boxes = JSON.createArrayNode();
+        boxes.add(JSON.createArrayNode().add(minX).add(minY).add(maxX).add(maxY));
+        spatial.set("bbox", boxes);
+        ObjectNode temporal = JSON.createObjectNode();
+        temporal.set(
+                "interval",
+                JSON.createArrayNode().add(JSON.createArrayNode().addNull().addNull()));
+        extent.set("spatial", spatial);
+        extent.set("temporal", temporal);
+        return extent;
+    }
+
+    private static ArrayNode serviceLinks(PortolanExportRequest request, String workspace) {
+        ArrayNode links = JSON.createArrayNode();
+        if (request.includeWfs()) {
+            links.add(link(
+                    "service",
+                    endpoint(request.publicBaseUrl(), workspace, "wfs")
+                            + "?service=WFS&version=2.0.0&request=GetCapabilities",
+                    "application/xml",
+                    "GeoServer WFS"));
+        }
+        if (request.includeWms()) {
+            links.add(link(
+                    "service",
+                    endpoint(request.publicBaseUrl(), workspace, "wms")
+                            + "?service=WMS&version=1.3.0&request=GetCapabilities",
+                    "application/xml",
+                    "GeoServer WMS"));
+        }
+        return links;
+    }
+
+    private static ObjectNode link(String rel, String href, String type, String title) {
+        ObjectNode value = JSON.createObjectNode();
+        value.put("rel", rel);
+        value.put("href", href);
+        value.put("type", type);
+        value.put("title", title);
+        return value;
+    }
+
+    private static ObjectNode asset(String href, String type, String... roles) {
+        ObjectNode value = JSON.createObjectNode();
+        value.put("href", href);
+        value.put("type", type);
+        ArrayNode roleValues = JSON.createArrayNode();
+        for (String role : roles) {
+            roleValues.add(role);
+        }
+        value.set("roles", roleValues);
+        return value;
+    }
+
+    private static ObjectNode describedAsset(
+            String href, String type, String title, String description, String... roles) {
+        ObjectNode value = asset(href, type, roles);
+        value.put("title", title);
+        value.put("description", description);
+        return value;
+    }
+
+    private static String wfs(URI base, String workspace, String layer) {
+        return endpoint(base, workspace, "wfs") + "?service=WFS&version=2.0.0&request=GetFeature&typeNames="
+                + encode(workspace + ":" + layer) + "&outputFormat=application%2Fjson";
+    }
+
+    private static String wms(URI base, String workspace, String layer, ReferencedEnvelope bounds) {
+        double minX = bounds == null || bounds.isEmpty() ? -180 : bounds.getMinX();
+        double minY = bounds == null || bounds.isEmpty() ? -90 : bounds.getMinY();
+        double maxX = bounds == null || bounds.isEmpty() ? 180 : bounds.getMaxX();
+        double maxY = bounds == null || bounds.isEmpty() ? 90 : bounds.getMaxY();
+        return endpoint(base, workspace, "wms") + "?service=WMS&version=1.1.1&request=GetMap&layers="
+                + encode(workspace + ":" + layer) + "&styles=&srs=EPSG%3A4326&bbox="
+                + minX + "," + minY + "," + maxX + "," + maxY
+                + "&width=1024&height=512&format=image%2Fpng&transparent=true";
+    }
+
+    private static String endpoint(URI base, String workspace, String service) {
+        String root = base.toString().replaceAll("/+$", "");
+        return root + "/" + encode(workspace) + "/" + service;
+    }
+
+    private static List<PortolanAuthoring.Documentation> documentation(String owner, String prefix) {
+        return List.of(
+                new PortolanAuthoring.Documentation(owner, prefix + "README.md", "describedby", README, null),
+                new PortolanAuthoring.Documentation(owner, prefix + "AGENTS.md", "agents", AGENTS, null));
+    }
+
+    private static Map<String, byte[]> operations(PortolanAuthoring.WritePlan plan) {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (PortolanAuthoring.Operation operation : plan.operations()) {
+            if (!"put".equals(operation.kind())) {
+                throw new IllegalStateException("A new export must not contain delete operations.");
+            }
+            files.put(operation.key(), operation.content());
+        }
+        return files;
+    }
+
+    private static Map<String, byte[]> flexibleFiles(
+            List<PortolanAuthoring.ManagedDocument> documents, List<PortolanAuthoring.Documentation> documentation) {
+        Map<String, PortolanAuthoring.ManagedDocument> indexed = new LinkedHashMap<>();
+        documents.forEach(value -> indexed.put(value.key(), value));
+        for (PortolanAuthoring.ManagedDocument value : documents) {
+            ObjectNode document = value.document();
+            document.set("links", document.path("links").deepCopy());
+            if (value.parentKey() != null) {
+                addLink(document, "root", relative(value.key(), "catalog.json"), "application/json", null);
+                addLink(document, "parent", relative(value.key(), value.parentKey()), "application/json", null);
+                addLink(
+                        indexed.get(value.parentKey()).document(),
+                        value.relation(),
+                        relative(value.parentKey(), value.key()),
+                        "application/json",
+                        null);
+            }
+            addLink(
+                    document,
+                    "self",
+                    value.key().substring(value.key().lastIndexOf('/') + 1),
+                    "application/json",
+                    null);
+        }
+        for (PortolanAuthoring.Documentation value : documentation) {
+            addLink(
+                    indexed.get(value.ownerKey()).document(),
+                    value.relation(),
+                    relative(value.ownerKey(), value.key()),
+                    value.mediaType(),
+                    null);
+        }
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        documents.forEach(value -> files.put(value.key(), PortolanAuthoring.serialize(value.document())));
+        documentation.forEach(value -> files.put(value.key(), value.content().getBytes(StandardCharsets.UTF_8)));
+        return files;
+    }
+
+    private static void addLink(ObjectNode owner, String rel, String href, String type, String title) {
+        ArrayNode links = owner.withArray("links");
+        links.add(link(rel, href, type, title == null ? rel : title));
+    }
+
+    private static String relative(String owner, String target) {
+        java.nio.file.Path parent = java.nio.file.Path.of(owner).getParent();
+        return (parent == null ? java.nio.file.Path.of(target) : parent.relativize(java.nio.file.Path.of(target)))
+                .toString()
+                .replace('\\', '/');
+    }
+
+    private static byte[] zip(Map<String, byte[]> files) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+                for (Map.Entry<String, byte[]> file : files.entrySet()) {
+                    zip.putNextEntry(new ZipEntry(file.getKey()));
+                    zip.write(file.getValue());
+                    zip.closeEntry();
+                }
+            }
+            return bytes.toByteArray();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not create the catalog ZIP.", exception);
+        }
+    }
+
+    private static String source(ResourceInfo resource) {
+        Object value = resource.getMetadata().get(PortolanProvisioner.METADATA_ASSET);
+        return value instanceof String text && !text.isBlank() ? text : null;
+    }
+
+    private static boolean publicUri(String value) {
+        try {
+            URI uri = URI.create(value);
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private static String mediaType(String href) {
+        String path = URI.create(href).getPath().toLowerCase(Locale.ROOT);
+        if (path.endsWith(".parquet")) return "application/vnd.apache.parquet";
+        if (path.endsWith(".pmtiles")) return "application/vnd.pmtiles";
+        if (path.endsWith(".tif") || path.endsWith(".tiff")) return "image/tiff; application=geotiff";
+        if (path.endsWith(".gpkg")) return "application/geopackage+sqlite3";
+        return "application/octet-stream";
+    }
+
+    private static String safeSegment(String value) {
+        String result = value == null ? "" : value.replaceAll("[^A-Za-z0-9_.-]", "-");
+        if (result.isBlank() || result.equals(".") || result.equals("..")) {
+            throw new IllegalArgumentException("Name cannot be represented safely in the ZIP: " + value);
+        }
+        return result;
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static String present(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
+    }
+}

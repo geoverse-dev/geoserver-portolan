@@ -12,7 +12,7 @@ portolan-java-<version>.jar
 This installation follows the GeoServer Cloud
 [additional libraries mechanism](https://geoserver.org/geoserver-cloud/user-guide/additional-libs-and-fonts/).
 
-The adapter registers `io.multivers.geoserver.portolan` through Spring Boot
+The adapter registers `dev.geoverse.geoserver.portolan` through Spring Boot
 auto-configuration. It activates only when the GeoServer Web UI and the core
 Portolan module are present. It also requires
 `geoserver.service.webui.enabled=true`.
@@ -104,7 +104,7 @@ Download the release asset and set its absolute path:
 ```bash
 export PORTOLAN_VERSION=<release-version-without-v>
 curl --fail --location --remote-name \
-  "https://github.com/jemacchi/geoserver-portolan/releases/download/v${PORTOLAN_VERSION}/geoserver-portolan-${PORTOLAN_VERSION}-cloud.zip"
+  "https://github.com/geoverse-dev/geoserver-portolan/releases/download/v${PORTOLAN_VERSION}/geoserver-portolan-${PORTOLAN_VERSION}-cloud.zip"
 export PORTOLAN_CLOUD_ZIP="$PWD/geoserver-portolan-${PORTOLAN_VERSION}-cloud.zip"
 ```
 
@@ -178,5 +178,5 @@ of those ZIPs into `WEB-INF/lib` for vanilla GeoServer. Do not copy
 `geoserver-portolan-cloud` into a vanilla deployment.
 
 The auto-configuration source lives under
-`io.multivers.geoserver.portolan.cloud`. The core module uses the package
-`io.multivers.geoserver.portolan`.
+`dev.geoverse.geoserver.portolan.cloud`. The core module uses the package
+`dev.geoverse.geoserver.portolan`.
