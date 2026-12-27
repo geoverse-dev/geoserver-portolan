@@ -377,6 +377,18 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         assertTrue(rendered.contains("GeoParquet: AVAILABLE"));
         assertTrue(rendered.contains("PMTiles: MISSING"));
         assertTrue(rendered.contains("Install gs-pmtiles-store."));
+        assertEquals("portolan-readiness-warning", PortolanPage.readinessCssClass(readiness));
+        assertEquals("!", PortolanPage.readinessSymbol(readiness));
+        assertTrue(PortolanPage.publicationReadiness(readiness).contains("Preview remains available"));
+    }
+
+    @Test
+    public void rendersCompleteStoreReadinessAsSuccessful() {
+        PortolanStoreReadiness readiness = new PortolanStoreReadiness(name -> true, className -> true);
+
+        assertEquals("portolan-readiness-complete", PortolanPage.readinessCssClass(readiness));
+        assertEquals("✓", PortolanPage.readinessSymbol(readiness));
+        assertTrue(PortolanPage.publicationReadiness(readiness).contains("required stores are available"));
     }
 
     @Test
@@ -423,7 +435,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         assertTrue(tester.getComponentFromLastRenderedPage("form:styleReadiness")
                 .getDefaultModelObjectAsString()
                 .contains("MISSING"));
-        assertTrue(tester.getComponentFromLastRenderedPage("form:readiness")
+        assertTrue(tester.getComponentFromLastRenderedPage("form:readinessCard:readiness")
                 .getDefaultModelObjectAsString()
                 .contains("Portolan store readiness: COMPLETE"));
         FormTester form = tester.newFormTester("form");

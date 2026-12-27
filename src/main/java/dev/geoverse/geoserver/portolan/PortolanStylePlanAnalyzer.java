@@ -50,7 +50,7 @@ final class PortolanStylePlanAnalyzer {
                     entry.action(),
                     entry.reason(),
                     skipped);
-        } catch (RuntimeException | com.fasterxml.jackson.core.JsonProcessingException ignored) {
+        } catch (RuntimeException ignored) {
             // Retrieval and full parser errors remain visible during provisioning; planning stays non-destructive.
             return entry;
         }

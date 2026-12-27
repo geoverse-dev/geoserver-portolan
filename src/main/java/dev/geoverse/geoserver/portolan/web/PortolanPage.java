@@ -250,8 +250,13 @@ public class PortolanPage extends GeoServerSecuredPage {
         styleImport.setEnabled(styleReadiness().available());
         form.add(styleImport);
         form.add(new TextArea<>("output", output));
-        form.add(new Label("readiness", Model.of(renderReadiness(storeReadiness))));
+        WebMarkupContainer readinessCard = new WebMarkupContainer("readinessCard");
+        readinessCard.add(AttributeModifier.append("class", readinessCssClass(storeReadiness)));
+        readinessCard.add(new Label("readinessIcon", Model.of(readinessSymbol(storeReadiness))));
+        readinessCard.add(new Label("readiness", Model.of(renderReadiness(storeReadiness))));
+        form.add(readinessCard);
         form.add(new Label("styleReadiness", Model.of(styleReadiness().message())));
+        form.add(new Label("publicationReadiness", Model.of(publicationReadiness(storeReadiness))));
         form.add(new Label("hint", "Paste a catalog id from the registry list, then plan or provision."));
 
         form.add(new Label("browserTitle", browserTitle));
@@ -662,6 +667,23 @@ public class PortolanPage extends GeoServerSecuredPage {
             }
         }
         return builder.toString();
+    }
+
+    static String readinessCssClass(PortolanStoreReadiness readiness) {
+        return readiness.isComplete() ? "portolan-readiness-complete" : "portolan-readiness-warning";
+    }
+
+    static String readinessSymbol(PortolanStoreReadiness readiness) {
+        return readiness.isComplete() ? "✓" : "!";
+    }
+
+    static String publicationReadiness(PortolanStoreReadiness readiness) {
+        if (readiness.isComplete()) {
+            return "All required stores are available. Preview and publication are enabled for supported assets.";
+        }
+        return "Some GeoServer store extensions are missing. Preview remains available and identifies unsupported "
+                + "assets. Publication stays disabled when the selected plan requires a missing store. See Store "
+                + "readiness for installation instructions.";
     }
 
     static String renderResult(PortolanProvisionResult result) {

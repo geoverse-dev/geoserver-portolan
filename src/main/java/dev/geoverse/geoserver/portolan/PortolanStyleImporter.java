@@ -1,10 +1,5 @@
 package dev.geoverse.geoserver.portolan;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -26,6 +21,11 @@ import org.geoserver.catalog.StyleHandler;
 import org.geoserver.catalog.StyleInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geotools.util.logging.Logging;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Imports selected Portolan MBStyle assets and assigns them as layer defaults. */
 final class PortolanStyleImporter {
@@ -204,7 +204,7 @@ final class PortolanStyleImporter {
         JsonNode root;
         try {
             root = JSON.readTree(content);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("Invalid MBStyle JSON", exception);
         }
         if (!root.isObject() || root.path("version").asInt(-1) != 8) {
@@ -248,7 +248,7 @@ final class PortolanStyleImporter {
 
     /** Narrows a multi-layer MBStyle to the source-layer represented by one GeoServer layer. */
     static String adaptMapStyle(String content, PortolanPublicationEntry entry, LayerInfo layer)
-            throws JsonProcessingException {
+            throws JacksonException {
         JsonNode parsed = JSON.readTree(content);
         if (!(parsed instanceof ObjectNode root) || !root.path("layers").isArray()) {
             return content;
@@ -303,12 +303,12 @@ final class PortolanStyleImporter {
             }
             array.forEach(PortolanStyleImporter::protectNullableMatchInputs);
         } else if (node.isObject()) {
-            node.elements().forEachRemaining(PortolanStyleImporter::protectNullableMatchInputs);
+            node.values().forEach(PortolanStyleImporter::protectNullableMatchInputs);
         }
     }
 
     static String validatePlannedStyleMapping(String content, URI styleUri, PortolanPublicationEntry entry)
-            throws JsonProcessingException {
+            throws JacksonException {
         JsonNode root = JSON.readTree(content);
         String sourceError = validateStyleSource(content, styleUri, entry);
         if (sourceError == null) return null;
@@ -361,7 +361,7 @@ final class PortolanStyleImporter {
     }
 
     private static String validateStyleSource(String content, URI styleUri, PortolanPublicationEntry entry)
-            throws JsonProcessingException {
+            throws JacksonException {
         JsonNode root = JSON.readTree(content);
         JsonNode sources = root.path("sources");
         if (!sources.isObject()) {
@@ -428,7 +428,7 @@ final class PortolanStyleImporter {
                 && node.get(1).isTextual()) {
             attributes.add(node.get(1).asText());
         }
-        node.elements().forEachRemaining(child -> collectGetAttributes(child, attributes));
+        node.values().forEach(child -> collectGetAttributes(child, attributes));
     }
 
     private static String styleName(PortolanDefaultStyle selected, LayerInfo layer) {

@@ -11,8 +11,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.util.List;
 import org.geoserver.catalog.Catalog;
@@ -27,6 +25,8 @@ import org.geoserver.catalog.WorkspaceInfo;
 import org.geotools.api.feature.type.FeatureType;
 import org.geotools.api.style.StyledLayerDescriptor;
 import org.junit.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 public class PortolanStyleImporterTest {
     private static final String STYLE_JSON =

@@ -184,6 +184,7 @@
                   <span><strong>Import default styles</strong><small>Assign compatible styles declared by the selected collection.</small></span>
                 </label>
                 <div class="portolan-style-status" wicket:id="styleReadiness"></div>
+                <div class="portolan-publication-readiness" wicket:id="publicationReadiness"></div>
                 <div class="portolan-actions">
                   <button wicket:id="planCurrent" type="submit" class="portolan-button" data-portolan-tab-after-submit="portolan-selected-tab">Preview publication plan</button>
                   <button wicket:id="provisionCurrent" type="submit" class="portolan-button portolan-button-primary" data-portolan-tab-after-submit="portolan-selected-tab">Publish selected catalog</button>
@@ -233,7 +234,7 @@
           <div class="portolan-section-heading">
             <div><span class="portolan-kicker">Environment</span><h3>Store readiness</h3><p>Formats required to turn remote Portolan assets into GeoServer stores.</p></div>
           </div>
-          <div class="portolan-readiness-card"><div class="portolan-readiness-icon" aria-hidden="true">✓</div><div class="portolan-readiness-text" wicket:id="readiness"></div></div>
+          <div class="portolan-readiness-card" wicket:id="readinessCard"><div class="portolan-readiness-icon" aria-hidden="true" wicket:id="readinessIcon"></div><div class="portolan-readiness-text" wicket:id="readiness"></div></div>
         </section>
 
         <div class="portolan-legacy" aria-hidden="true">
