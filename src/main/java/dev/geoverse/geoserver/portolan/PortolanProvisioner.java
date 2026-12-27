@@ -41,6 +41,11 @@ public final class PortolanProvisioner {
     private final PortolanGeoParquetStore geoParquetStore;
     private final StyleAssignment styleAssignment;
 
+    @FunctionalInterface
+    interface LayerPublisher {
+        LayerPublication publish(PortolanPublicationEntry entry, StoreInfo store);
+    }
+
     public PortolanProvisioner(Catalog catalog) {
         this(catalog, PortolanGeoParquetStore.detect());
     }
@@ -69,6 +74,17 @@ public final class PortolanProvisioner {
 
     PortolanProvisioner(
             Catalog catalog,
+            LayerPublisher layerPublisher,
+            PortolanGeoParquetStore geoParquetStore,
+            boolean structuredPublisher) {
+        this.catalog = catalog;
+        this.layerPublisher = layerPublisher::publish;
+        this.geoParquetStore = geoParquetStore;
+        this.styleAssignment = (entry, workspace, layer, targetLayerCount) -> null;
+    }
+
+    PortolanProvisioner(
+            Catalog catalog,
             BiFunction<PortolanPublicationEntry, StoreInfo, List<String>> layerPublisher,
             PortolanGeoParquetStore geoParquetStore,
             StyleAssignment styleAssignment) {
@@ -83,6 +99,7 @@ public final class PortolanProvisioner {
         WorkspaceInfo workspace = ensureWorkspace(plan.workspace());
         int created = 0;
         int skipped = 0;
+        int failed = 0;
         List<String> messages = new ArrayList<>();
         List<PortolanStyleResult> styleResults = new ArrayList<>();
         for (PortolanPublicationEntry entry : plan.entries()) {
@@ -97,6 +114,7 @@ public final class PortolanProvisioner {
                 messages.add(entry.collectionId() + ": " + entry.action() + reason(entry));
                 continue;
             }
+            StoreInfo existingStore = catalog.getStoreByName(workspace, entry.storeName(), StoreInfo.class);
             StoreInfo store = ensureStore(plan, entry, workspace);
             if (store == null) {
                 skipped++;
@@ -104,9 +122,20 @@ public final class PortolanProvisioner {
                 continue;
             }
             LayerPublication publication = layerPublisher.apply(entry, store);
+            if (publication.failed()) {
+                failed++;
+                if (existingStore == null) {
+                    catalog.remove(store);
+                }
+                messages.add(entry.collectionId() + ": publication failed: " + publication.failureReason());
+                continue;
+            }
             if (publication.messages().isEmpty()) {
-                skipped++;
-                messages.add(entry.collectionId() + ": no layers published from " + store.getName());
+                failed++;
+                if (existingStore == null) {
+                    catalog.remove(store);
+                }
+                messages.add(entry.collectionId() + ": publication failed: no layers found in " + store.getName());
                 continue;
             }
             created += countCreated(publication.messages());
@@ -115,7 +144,7 @@ public final class PortolanProvisioner {
             styleResults.addAll(publication.styleResults());
         }
         return new PortolanProvisionResult(
-                plan.workspace(), created, skipped, List.copyOf(messages), List.copyOf(styleResults));
+                plan.workspace(), created, skipped, failed, List.copyOf(messages), List.copyOf(styleResults));
     }
 
     private StoreInfo ensureStore(
@@ -210,9 +239,29 @@ public final class PortolanProvisioner {
                     Level.WARNING,
                     "Could not publish layers for Portolan collection " + entry.collectionId(),
                     exception);
-            return new LayerPublication(List.of("  layer publication failed: " + exception.getMessage()), List.of());
+            return LayerPublication.failure(publicationFailure(entry, exception));
         }
         return LayerPublication.empty();
+    }
+
+    private static String publicationFailure(PortolanPublicationEntry entry, Exception exception) {
+        String message = exception.getMessage();
+        if (entry.format() == PortolanResourceFormat.GEOPARQUET
+                && message != null
+                && message.contains("GeographicCRS")
+                && message.contains("bbox")) {
+            return "GeoParquet CRS metadata is not supported by the installed GeoTools reader";
+        }
+        return "GeoServer could not read the " + entry.format() + " asset"
+                + (message == null || message.isBlank() ? "" : ": " + concise(message));
+    }
+
+    private static String concise(String message) {
+        String singleLine = message.replace('\n', ' ')
+                .replace('\r', ' ')
+                .replaceAll("\\s+", " ")
+                .trim();
+        return singleLine.length() <= 240 ? singleLine : singleLine.substring(0, 237) + "...";
     }
 
     private LayerPublication publishFeatureLayers(PortolanPublicationEntry entry, DataStoreInfo store)
@@ -221,7 +270,7 @@ public final class PortolanProvisioner {
         List<Name> names = nativeFeatureNames(entry, dataAccess.getNames());
         if (names.isEmpty()) {
             LOGGER.info(() -> "Store " + store.getName() + " has no feature type names");
-            return new LayerPublication(List.of("  no feature types found"), List.of());
+            return LayerPublication.failure("no feature types found");
         }
 
         CatalogBuilder builder = new CatalogBuilder(catalog);
@@ -264,7 +313,7 @@ public final class PortolanProvisioner {
         String[] names = reader.getGridCoverageNames();
         if (names.length == 0) {
             LOGGER.info(() -> "Store " + store.getName() + " has no coverage names");
-            return new LayerPublication(List.of("  no coverages found"), List.of());
+            return LayerPublication.failure("no coverages found");
         }
 
         CatalogBuilder builder = new CatalogBuilder(catalog);
@@ -505,9 +554,18 @@ public final class PortolanProvisioner {
         return namespace == null ? workspace.getName() : namespace.getURI();
     }
 
-    record LayerPublication(List<String> messages, List<PortolanStyleResult> styleResults) {
+    record LayerPublication(
+            List<String> messages, List<PortolanStyleResult> styleResults, boolean failed, String failureReason) {
+        LayerPublication(List<String> messages, List<PortolanStyleResult> styleResults) {
+            this(messages, styleResults, false, null);
+        }
+
         private static LayerPublication empty() {
             return new LayerPublication(List.of(), List.of());
+        }
+
+        static LayerPublication failure(String reason) {
+            return new LayerPublication(List.of(), List.of(), true, reason);
         }
     }
 

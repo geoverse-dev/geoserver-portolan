@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.net.URI;
@@ -355,7 +357,7 @@ public class PortolanProvisionerTest {
     }
 
     @Test
-    public void skipsStoreWhenPublisherFindsNoLayers() {
+    public void failsAndRemovesStoreWhenPublisherFindsNoLayers() {
         Catalog catalog = new CatalogImpl();
         PortolanProvisionResult result = new PortolanProvisioner(catalog, (entry, store) -> List.of())
                 .provision(plan(List.of(entry(
@@ -366,8 +368,10 @@ public class PortolanProvisionerTest {
                         null))));
 
         assertEquals(0, result.created());
-        assertEquals(1, result.skipped());
-        assertTrue(result.messages().contains("roads: no layers published from roads"));
+        assertEquals(0, result.skipped());
+        assertEquals(1, result.failed());
+        assertEquals(null, catalog.getDataStoreByName("roads"));
+        assertTrue(result.messages().contains("roads: publication failed: no layers found in roads"));
     }
 
     @Test
@@ -449,7 +453,8 @@ public class PortolanProvisionerTest {
                         PortolanPlanAction.EXISTS,
                         null))));
 
-        assertTrue(result.messages().contains("  no feature types found"));
+        assertEquals(1, result.failed());
+        assertTrue(result.messages().contains("roads: publication failed: no feature types found"));
     }
 
     @Test
@@ -473,7 +478,8 @@ public class PortolanProvisionerTest {
                         PortolanPlanAction.EXISTS,
                         null))));
 
-        assertTrue(result.messages().contains("  no coverages found"));
+        assertEquals(1, result.failed());
+        assertTrue(result.messages().contains("imagery: publication failed: no coverages found"));
     }
 
     @Test
@@ -494,7 +500,10 @@ public class PortolanProvisionerTest {
                         URI.create("https://example.test/roads.parquet"),
                         PortolanPlanAction.EXISTS,
                         null))));
-        assertTrue(failure.messages().contains("  layer publication failed: offline"));
+        assertTrue(failure.messages()
+                .contains("roads: publication failed: GeoServer could not read the GEOPARQUET asset: offline"));
+        assertEquals(1, failure.failed());
+        verify(failingCatalog, never()).remove(failingStore);
 
         Catalog unknownCatalog = mock(Catalog.class);
         StoreInfo unknownStore = mock(StoreInfo.class);
@@ -508,7 +517,30 @@ public class PortolanProvisionerTest {
                         URI.create("https://example.test/roads.parquet"),
                         PortolanPlanAction.EXISTS,
                         null))));
-        assertEquals(1, unknown.skipped());
+        assertEquals(1, unknown.failed());
+    }
+
+    @Test
+    public void removesANewStoreWhenLayerPublicationFails() {
+        Catalog catalog = new CatalogImpl();
+        PortolanProvisioner provisioner = new PortolanProvisioner(
+                catalog,
+                (PortolanProvisioner.LayerPublisher) (entry, store) ->
+                        PortolanProvisioner.LayerPublication.failure("GeoParquet metadata could not be read"),
+                PortolanGeoParquetStore.classic(),
+                true);
+
+        PortolanProvisionResult result = provisioner.provision(plan(List.of(entry(
+                "roads",
+                PortolanResourceFormat.GEOPARQUET,
+                URI.create("https://example.test/roads.parquet"),
+                PortolanPlanAction.CREATE,
+                null))));
+
+        assertEquals(1, result.failed());
+        assertEquals(0, result.skipped());
+        assertEquals(null, catalog.getDataStoreByName("roads"));
+        assertTrue(result.messages().contains("roads: publication failed: GeoParquet metadata could not be read"));
     }
 
     @Test

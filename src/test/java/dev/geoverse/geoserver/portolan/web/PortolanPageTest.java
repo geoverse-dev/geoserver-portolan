@@ -86,6 +86,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
                 "target",
                 2,
                 1,
+                1,
                 List.of("roads: created", "tiles: skipped"),
                 List.of(new PortolanStyleResult(
                         "roads",
@@ -97,6 +98,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
         assertTrue(rendered.contains("Workspace: target"));
         assertTrue(rendered.contains("Created: 2"));
         assertTrue(rendered.contains("Skipped: 1"));
+        assertTrue(rendered.contains("Failed: 1"));
         assertTrue(rendered.contains("roads: created\ntiles: skipped"));
         assertTrue(rendered.contains("Default style results:"));
         assertTrue(rendered.contains("roads / roads: IMPORTED (demo__roads__default)"));

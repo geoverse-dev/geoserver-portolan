@@ -693,6 +693,8 @@ public class PortolanPage extends GeoServerSecuredPage {
                 .append(result.created())
                 .append("\nSkipped: ")
                 .append(result.skipped())
+                .append("\nFailed: ")
+                .append(result.failed())
                 .append("\n\n")
                 .append(String.join("\n", result.messages()));
         if (!result.styleResults().isEmpty()) {
