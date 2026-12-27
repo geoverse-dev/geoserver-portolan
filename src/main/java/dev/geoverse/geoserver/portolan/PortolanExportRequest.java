@@ -13,14 +13,20 @@ public record PortolanExportRequest(
         boolean includePublicSources,
         String producer,
         String license) {
+    static final int MAX_WORKSPACES = positiveIntegerProperty("GEOSERVER_PORTOLAN_EXPORT_MAX_WORKSPACES", 100);
+
     public PortolanExportRequest {
+        if (workspaces == null) {
+            throw new IllegalArgumentException("Select at least one workspace.");
+        }
         workspaces = List.copyOf(workspaces);
         if (workspaces.isEmpty()) {
             throw new IllegalArgumentException("Select at least one workspace.");
         }
-        if (publicBaseUrl == null || !"https".equalsIgnoreCase(publicBaseUrl.getScheme())) {
-            throw new IllegalArgumentException("The public GeoServer URL must use HTTPS.");
+        if (workspaces.size() > MAX_WORKSPACES) {
+            throw new IllegalArgumentException("The export exceeds the workspace limit of " + MAX_WORKSPACES + ".");
         }
+        publicBaseUrl = PortolanExportUriPolicy.requirePublicBase(publicBaseUrl);
         if (mode == null) {
             throw new IllegalArgumentException("Select an export mode.");
         }
@@ -28,5 +34,10 @@ public record PortolanExportRequest(
                 && (producer == null || producer.isBlank() || license == null || license.isBlank())) {
             throw new IllegalArgumentException("Strict Portolan export requires a producer and an SPDX license.");
         }
+    }
+
+    private static int positiveIntegerProperty(String name, int fallback) {
+        int value = Integer.getInteger(name, fallback);
+        return value > 0 ? value : fallback;
     }
 }

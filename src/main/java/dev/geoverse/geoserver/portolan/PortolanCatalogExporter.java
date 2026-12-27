@@ -1,7 +1,9 @@
 package dev.geoverse.geoserver.portolan;
 
+import dev.geoverse.portolan.PortolanAuthoring;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +21,6 @@ import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.catalog.WorkspaceInfo;
 import org.geotools.geometry.jts.ReferencedEnvelope;
-import dev.geoverse.portolan.PortolanAuthoring;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -53,9 +54,20 @@ public final class PortolanCatalogExporter {
             """;
 
     private final Catalog catalog;
+    private final int maxLayers;
+    private final int maxZipBytes;
 
     public PortolanCatalogExporter(Catalog catalog) {
+        this(
+                catalog,
+                positiveIntegerProperty("GEOSERVER_PORTOLAN_EXPORT_MAX_LAYERS", 10_000),
+                positiveIntegerProperty("GEOSERVER_PORTOLAN_EXPORT_MAX_ZIP_BYTES", 64 * 1024 * 1024));
+    }
+
+    PortolanCatalogExporter(Catalog catalog, int maxLayers, int maxZipBytes) {
         this.catalog = catalog;
+        this.maxLayers = maxLayers;
+        this.maxZipBytes = maxZipBytes;
     }
 
     public PortolanExportResult export(PortolanExportRequest request) {
@@ -81,26 +93,17 @@ public final class PortolanCatalogExporter {
                     catalog(workspaceName, workspaceName, "Published layers in the " + workspaceName + " workspace."),
                     "catalog.json",
                     "child"));
-            addLink(documents.get(0).document(), "child", workspaceKey, "application/json", workspaceName);
             documentation.addAll(documentation(workspaceKey, safeSegment(workspaceName) + "/"));
             for (LayerInfo layer : layers(workspaceName)) {
                 PortolanAuthoring.ManagedDocument entry =
                         collection(request, workspaceKey, workspaceName, layer, warnings);
                 documents.add(entry);
-                PortolanAuthoring.ManagedDocument workspaceDocument = documents.stream()
-                        .filter(value -> workspaceKey.equals(value.key()))
-                        .findFirst()
-                        .orElseThrow();
-                addLink(
-                        workspaceDocument.document(),
-                        "child",
-                        relative(workspaceKey, entry.key()),
-                        "application/json",
-                        entry.document().path("title").asText());
                 String prefix = entry.key().substring(0, entry.key().lastIndexOf('/') + 1);
                 documentation.addAll(documentation(entry.key(), prefix));
             }
         }
+
+        requireUniqueKeys(documents, documentation);
 
         Map<String, byte[]> files;
         if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0) {
@@ -111,7 +114,7 @@ public final class PortolanCatalogExporter {
             files = flexibleFiles(documents, documentation);
         }
         files.put("VALIDATION.md", VALIDATION.getBytes(StandardCharsets.UTF_8));
-        return new PortolanExportResult(zip(files), warnings);
+        return new PortolanExportResult(zip(files, maxZipBytes), warnings);
     }
 
     private PortolanAuthoring.ManagedDocument collection(
@@ -182,7 +185,7 @@ public final class PortolanCatalogExporter {
     }
 
     private List<LayerInfo> layers(String workspace) {
-        return catalog.getLayers().stream()
+        List<LayerInfo> selected = catalog.getLayers().stream()
                 .filter(LayerInfo::enabled)
                 .filter(layer ->
                         layer.getResource() != null && layer.getResource().getNamespace() != null)
@@ -192,6 +195,11 @@ public final class PortolanCatalogExporter {
                         .getName()
                         .compareTo(right.getResource().getName()))
                 .toList();
+        if (selected.size() > maxLayers) {
+            throw new IllegalArgumentException(
+                    "Workspace " + workspace + " exceeds the layer limit of " + maxLayers + ".");
+        }
+        return selected;
     }
 
     private static ObjectNode catalog(String id, String title, String description) {
@@ -330,7 +338,9 @@ public final class PortolanCatalogExporter {
                         value.relation(),
                         relative(value.parentKey(), value.key()),
                         "application/json",
-                        null);
+                        present(
+                                value.document().path("title").stringValue(),
+                                value.document().path("id").stringValue()));
             }
             addLink(
                     document,
@@ -365,10 +375,11 @@ public final class PortolanCatalogExporter {
                 .replace('\\', '/');
     }
 
-    private static byte[] zip(Map<String, byte[]> files) {
+    private static byte[] zip(Map<String, byte[]> files, int maxZipBytes) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            try (ZipOutputStream zip =
+                    new ZipOutputStream(new LimitedOutputStream(bytes, maxZipBytes), StandardCharsets.UTF_8)) {
                 for (Map.Entry<String, byte[]> file : files.entrySet()) {
                     zip.putNextEntry(new ZipEntry(file.getKey()));
                     zip.write(file.getValue());
@@ -387,12 +398,7 @@ public final class PortolanCatalogExporter {
     }
 
     private static boolean publicUri(String value) {
-        try {
-            URI uri = URI.create(value);
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null;
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
+        return PortolanExportUriPolicy.isPublicSource(value);
     }
 
     private static String mediaType(String href) {
@@ -418,5 +424,56 @@ public final class PortolanCatalogExporter {
 
     private static String present(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private static void requireUniqueKeys(
+            List<PortolanAuthoring.ManagedDocument> documents, List<PortolanAuthoring.Documentation> documentation) {
+        Set<String> keys = new LinkedHashSet<>();
+        documents.forEach(value -> {
+            if (!keys.add(value.key())) {
+                throw new IllegalArgumentException("The export contains a duplicate output path: " + value.key());
+            }
+        });
+        documentation.forEach(value -> {
+            if (!keys.add(value.key())) {
+                throw new IllegalArgumentException("The export contains a duplicate output path: " + value.key());
+            }
+        });
+    }
+
+    private static int positiveIntegerProperty(String name, int fallback) {
+        int value = Integer.getInteger(name, fallback);
+        return value > 0 ? value : fallback;
+    }
+
+    private static final class LimitedOutputStream extends OutputStream {
+        private final OutputStream delegate;
+        private final long limit;
+        private long written;
+
+        private LimitedOutputStream(OutputStream delegate, long limit) {
+            this.delegate = delegate;
+            this.limit = limit;
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            requireCapacity(1);
+            delegate.write(value);
+            written++;
+        }
+
+        @Override
+        public void write(byte[] values, int offset, int length) throws IOException {
+            requireCapacity(length);
+            delegate.write(values, offset, length);
+            written += length;
+        }
+
+        private void requireCapacity(int additional) throws IOException {
+            if (written + additional > limit) {
+                throw new IOException("The catalog ZIP exceeds the configured limit of " + limit + " bytes.");
+            }
+        }
     }
 }

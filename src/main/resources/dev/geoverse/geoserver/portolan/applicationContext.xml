@@ -9,6 +9,8 @@
     <property name="titleKey" value="PortolanPage.page.title"/>
     <property name="descriptionKey" value="PortolanPage.page.description"/>
     <property name="componentClass" value="dev.geoverse.geoserver.portolan.web.PortolanPage"/>
-    <property name="authorizer" ref="authenticatedAuthorizer"/>
+    <property name="authorizer">
+      <bean class="org.geoserver.web.AdminComponentAuthorizer"/>
+    </property>
   </bean>
 </beans>

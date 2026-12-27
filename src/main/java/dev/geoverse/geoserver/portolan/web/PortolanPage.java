@@ -19,6 +19,8 @@ import dev.geoverse.geoserver.portolan.PortolanSourceType;
 import dev.geoverse.geoserver.portolan.PortolanStoreReadiness;
 import dev.geoverse.geoserver.portolan.PortolanStoreStatus;
 import dev.geoverse.geoserver.portolan.PortolanStyleReadiness;
+import dev.geoverse.portolan.PortolanRegistry;
+import dev.geoverse.portolan.RegistryCatalogEntry;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Serializable;
@@ -59,8 +61,6 @@ import org.geoserver.platform.GeoServerExtensions;
 import org.geoserver.platform.GeoServerResourceLoader;
 import org.geoserver.web.ComponentAuthorizer;
 import org.geoserver.web.GeoServerSecuredPage;
-import dev.geoverse.portolan.PortolanRegistry;
-import dev.geoverse.portolan.RegistryCatalogEntry;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -584,7 +584,7 @@ public class PortolanPage extends GeoServerSecuredPage {
 
     @Override
     protected ComponentAuthorizer getPageAuthorizer() {
-        return ComponentAuthorizer.AUTHENTICATED;
+        return ComponentAuthorizer.ADMIN;
     }
 
     static String renderRegistry(List<RegistryCatalogEntry> entries) {

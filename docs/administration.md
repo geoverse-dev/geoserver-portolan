@@ -1,6 +1,33 @@
 # Administration
 
-The extension adds Portolan to the GeoServer Utilities menu. The item is visible only to authenticated users.
+The extension adds Portolan to the GeoServer Utilities menu. The item and its
+server-side page are available only to GeoServer administrators.
+
+## Export a catalog
+
+The **Export catalog** tab creates one static ZIP from selected workspaces. A
+strict export uses Portolan 0.3.0 and requires every exported layer to retain a
+public Portolan-compatible source asset. A STAC export can use WMS and WFS
+service assets without exposing the original datastore location.
+
+The public GeoServer URL must use HTTPS. It must not contain credentials, a
+query, or a fragment. Source assets must use HTTPS. The exporter omits
+recognized local, private-address, and signed source URLs from STAC output. A
+strict export fails when such an omission would leave a collection without its
+required source.
+
+The exporter rejects duplicate output paths after it normalizes workspace and
+layer names. It also applies these default limits:
+
+| Limit | Default | Java system property |
+|---|---:|---|
+| Selected workspaces | 100 | `GEOSERVER_PORTOLAN_EXPORT_MAX_WORKSPACES` |
+| Layers in one workspace | 10,000 | `GEOSERVER_PORTOLAN_EXPORT_MAX_LAYERS` |
+| Compressed ZIP size | 64 MiB | `GEOSERVER_PORTOLAN_EXPORT_MAX_ZIP_BYTES` |
+
+Set a positive integer through `-D<property>=<value>` to lower or raise a
+limit. The byte limit prevents unbounded ZIP growth. The current implementation
+still builds the bounded ZIP in memory.
 
 ## Browse federated sources
 

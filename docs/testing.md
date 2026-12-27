@@ -72,7 +72,8 @@ Unit tests use local catalog fixtures and do not contact the public registry. Th
 - rejecting unsafe, invalid, unsupported, or ambiguous styles;
 - importing, reusing, updating, and rolling back workspace styles;
 - keeping layer provisioning results separate from style results;
-- rendering and submitting the authenticated Wicket page;
+- restricting the Wicket page to administrators;
+- validating export URLs, unique output paths, structural links, and size limits;
 - reading a registry and catalog from local file URIs.
 - navigating registry and direct catalog sources through a common model;
 - persisting custom sources and protecting built-in sources;

@@ -26,15 +26,25 @@ import dev.geoverse.geoserver.portolan.PortolanStoreReadiness;
 import dev.geoverse.geoserver.portolan.PortolanStyleReadiness;
 import dev.geoverse.geoserver.portolan.PortolanStyleResult;
 import dev.geoverse.geoserver.portolan.PortolanStyleResultStatus;
+import dev.geoverse.portolan.RegistryCatalogEntry;
 import java.net.URI;
 import java.util.List;
 import org.apache.wicket.util.tester.FormTester;
 import org.geoserver.web.ComponentAuthorizer;
 import org.geoserver.web.GeoServerWicketTestSupport;
+import org.geoserver.web.UnauthorizedPage;
 import org.junit.Test;
-import dev.geoverse.portolan.RegistryCatalogEntry;
 
 public class PortolanPageTest extends GeoServerWicketTestSupport {
+    @Test
+    public void rejectsAnAuthenticatedUserWithoutAdministratorRole() {
+        login("reader", "reader", "ROLE_READER");
+
+        tester.startPage(PortolanPage.class);
+
+        tester.assertRenderedPage(UnauthorizedPage.class);
+    }
+
     @Test
     public void rendersEmptyAndPopulatedRegistry() {
         assertEquals("No registry catalogs found.", PortolanPage.renderRegistry(List.of()));
@@ -405,7 +415,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
                 facade,
                 new PortolanStoreReadiness(name -> true, className -> true),
                 new PortolanStyleReadiness(List::of));
-        assertEquals(ComponentAuthorizer.AUTHENTICATED, page.authorizer());
+        assertEquals(ComponentAuthorizer.ADMIN, page.authorizer());
         tester.startPage(page);
         tester.assertEnabled("form:plan");
         tester.assertDisabled("form:provision");
