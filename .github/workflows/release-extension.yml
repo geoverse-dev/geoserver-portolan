@@ -48,14 +48,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir portolan-java-release
-          gh release download v1.0.0-RC4 \
+          gh release download v1.0.0-RC6 \
             --repo geoverse-dev/portolan-java \
-            --pattern 'portolan-java-1.0.0-RC4.jar' \
-            --pattern 'portolan-java-1.0.0-RC4.pom' \
+            --pattern 'portolan-java-1.0.0-RC6.jar' \
+            --pattern 'portolan-java-1.0.0-RC6.pom' \
             --dir portolan-java-release
           mvn -B install:install-file \
-            -Dfile=portolan-java-release/portolan-java-1.0.0-RC4.jar \
-            -DpomFile=portolan-java-release/portolan-java-1.0.0-RC4.pom
+            -Dfile=portolan-java-release/portolan-java-1.0.0-RC6.jar \
+            -DpomFile=portolan-java-release/portolan-java-1.0.0-RC6.pom
 
       - name: Overlay module source
         run: |
