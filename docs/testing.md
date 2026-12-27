@@ -109,3 +109,28 @@ Run those tests locally with:
 ```bash
 make test-cloud
 ```
+
+## Validate catalog exports
+
+Generate deterministic strict Portolan and flexible STAC exports, then reopen
+them with `portolan-java`:
+
+```bash
+GEOSERVER_SRC=/path/to/geoserver make check-export
+```
+
+Validate the strict export with the pinned Rashid release:
+
+```bash
+GEOSERVER_SRC=/path/to/geoserver make check-export-rashid
+```
+
+Generated ZIPs, extracted catalogs, and the Rashid JSON report stay under
+`target/catalog-export-check/`. Git ignores this directory. CI uploads the
+Rashid report as a temporary workflow artifact.
+
+Run every local gate with:
+
+```bash
+GEOSERVER_SRC=/path/to/geoserver make check
+```

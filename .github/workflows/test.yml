@@ -63,10 +63,35 @@ jobs:
       - name: Test GeoServer Cloud adapter
         run: mvn -B -f geoserver-portolan/cloud/pom.xml test
 
+      - name: Install uv for Rashid
+        run: python -m pip install uv
+
+      - name: Validate generated catalog exports
+        working-directory: geoserver-portolan
+        env:
+          GEOSERVER_SRC: ${{ github.workspace }}/geoserver
+          MVN: mvn
+          UVX: python -m uv tool run
+        run: make check-export-rashid
+
+      - name: Package extension
+        run: mvn -B -f geoserver/src/community/pom.xml -Pportolan -pl portolan package -DskipTests
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: jacoco-report
           path: geoserver/src/community/portolan/target/site/jacoco
+          if-no-files-found: warn
+
+      - name: Upload catalog export validation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: catalog-export-validation
+          path: |
+            geoserver-portolan/target/catalog-export-check/rashid-report.json
+            geoserver-portolan/target/catalog-export-check/strict/catalog.zip
+            geoserver-portolan/target/catalog-export-check/stac/catalog.zip
           if-no-files-found: warn
