@@ -488,6 +488,12 @@ GeoServer Cloud, the GeoParquet handler prefers the Parquetry `Parquet` store.
 It uses the classic `GeoParquet` store in vanilla GeoServer and as a Cloud
 fallback.
 
+Catalog export treats these formats according to their Portolan roles.
+GeoParquet and COG can serve as primary data in a strict Portolan 0.3.0 export.
+PMTiles remains a visual derivative and needs its primary GeoParquet data plus
+a MapLibre style. When GeoServer only knows the PMTiles URL, strict export
+stops with an explanation; flexible STAC export remains available.
+
 ## Build and integration
 
 Install `portolan-java` first:

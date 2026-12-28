@@ -99,7 +99,8 @@ public final class PortolanCatalogExporter {
                         collection(request, workspaceKey, workspaceName, layer, warnings);
                 documents.add(entry);
                 String prefix = entry.key().substring(0, entry.key().lastIndexOf('/') + 1);
-                documentation.addAll(documentation(entry.key(), prefix));
+                documentation.addAll(
+                        documentation(entry.key(), prefix, collectionReadme(request, workspaceName, layer)));
             }
         }
 
@@ -161,6 +162,12 @@ public final class PortolanCatalogExporter {
         String source = source(resource);
         if (request.includePublicSources() && source != null) {
             if (publicUri(source)) {
+                if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0 && isPmtiles(source)) {
+                    throw new IllegalArgumentException("Layer " + workspace + ":" + name
+                            + " exposes PMTiles without its primary GeoParquet data and MapLibre style. "
+                            + "A strict Portolan 0.3.0 export cannot infer those resources. "
+                            + "Publish the primary data metadata or use the STAC export contract.");
+                }
                 assets.set(
                         "source",
                         describedAsset(
@@ -178,6 +185,21 @@ public final class PortolanCatalogExporter {
                 && (!request.includePublicSources() || source == null || !publicUri(source))) {
             throw new IllegalArgumentException(
                     "Layer " + workspace + ":" + name + " has no public Portolan-compatible source asset.");
+        }
+        if (request.mode() == PortolanExportMode.PORTOLAN_0_3_0) {
+            if (!request.includeWms()) {
+                throw new IllegalArgumentException("Layer " + workspace + ":" + name
+                        + " requires WMS in a strict Portolan 0.3.0 export so GeoServer can provide "
+                        + "the required thumbnail. Enable Include WMS or use the STAC export contract.");
+            }
+            assets.set(
+                    "thumbnail",
+                    describedAsset(
+                            wms(request.publicBaseUrl(), workspace, name, resource.getLatLonBoundingBox()),
+                            "image/png",
+                            "Default map preview",
+                            "Thumbnail rendered by GeoServer with the layer's default style.",
+                            "thumbnail"));
         }
         collection.set("assets", assets);
         String key = safeSegment(workspace) + "/" + safeSegment(name) + "/collection.json";
@@ -217,10 +239,10 @@ public final class PortolanCatalogExporter {
     }
 
     private static ObjectNode extent(ReferencedEnvelope bounds) {
-        double minX = bounds == null || bounds.isEmpty() ? -180 : bounds.getMinX();
-        double minY = bounds == null || bounds.isEmpty() ? -90 : bounds.getMinY();
-        double maxX = bounds == null || bounds.isEmpty() ? 180 : bounds.getMaxX();
-        double maxY = bounds == null || bounds.isEmpty() ? 90 : bounds.getMaxY();
+        double minX = bounds == null || bounds.isEmpty() ? -180 : clamp(bounds.getMinX(), -180, 180);
+        double minY = bounds == null || bounds.isEmpty() ? -90 : clamp(bounds.getMinY(), -90, 90);
+        double maxX = bounds == null || bounds.isEmpty() ? 180 : clamp(bounds.getMaxX(), -180, 180);
+        double maxY = bounds == null || bounds.isEmpty() ? 90 : clamp(bounds.getMaxY(), -90, 90);
         ObjectNode extent = JSON.createObjectNode();
         ObjectNode spatial = JSON.createObjectNode();
         ArrayNode boxes = JSON.createArrayNode();
@@ -307,9 +329,41 @@ public final class PortolanCatalogExporter {
     }
 
     private static List<PortolanAuthoring.Documentation> documentation(String owner, String prefix) {
+        return documentation(owner, prefix, README);
+    }
+
+    private static List<PortolanAuthoring.Documentation> documentation(String owner, String prefix, String readme) {
         return List.of(
-                new PortolanAuthoring.Documentation(owner, prefix + "README.md", "describedby", README, null),
+                new PortolanAuthoring.Documentation(owner, prefix + "README.md", "describedby", readme, null),
                 new PortolanAuthoring.Documentation(owner, prefix + "AGENTS.md", "agents", AGENTS, null));
+    }
+
+    private static String collectionReadme(PortolanExportRequest request, String workspace, LayerInfo layer) {
+        ResourceInfo resource = layer.getResource();
+        String name = resource.getName();
+        String source = source(resource);
+        String provenance =
+                source != null && publicUri(source) ? source : endpoint(request.publicBaseUrl(), workspace, "wms");
+        String producer = request.producer() == null || request.producer().isBlank() ? "GeoServer" : request.producer();
+        String license = request.license() == null || request.license().isBlank() ? "other" : request.license();
+        return "# " + present(resource.getTitle(), name) + "\n\n"
+                + present(resource.getAbstract(), "GeoServer layer " + workspace + ":" + name) + "\n\n"
+                + "Producer: " + producer + "\n\n"
+                + "License: " + license + "\n\n"
+                + "Source: " + provenance + "\n";
+    }
+
+    private static boolean isPmtiles(String href) {
+        try {
+            String path = URI.create(href).getPath();
+            return path != null && path.toLowerCase(Locale.ROOT).endsWith(".pmtiles");
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private static double clamp(double value, double minimum, double maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
     }
 
     private static Map<String, byte[]> operations(PortolanAuthoring.WritePlan plan) {

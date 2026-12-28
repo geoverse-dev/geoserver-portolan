@@ -10,11 +10,27 @@ strict export uses Portolan 0.3.0 and requires every exported layer to retain a
 public Portolan-compatible source asset. A STAC export can use WMS and WFS
 service assets without exposing the original datastore location.
 
+Strict export supports a public GeoParquet or COG primary asset. It uses the
+layer's WMS rendering as the required thumbnail, so **Include WMS** must remain
+enabled. The exporter normalizes small floating-point errors at the WGS84
+bounds before it writes the collection extent.
+
+A PMTiles file is a visual derivative. It does not replace the primary data.
+Portolan also requires the matching GeoParquet data, a MapLibre style, and a
+web-map-links registration. GeoServer cannot infer those resources from a
+PMTiles store. The strict exporter therefore rejects a PMTiles-only layer and
+identifies it in the page. Use the STAC contract when those resources are not
+available.
+
 The public GeoServer URL must use HTTPS. It must not contain credentials, a
 query, or a fragment. Source assets must use HTTPS. The exporter omits
 recognized local, private-address, and signed source URLs from STAC output. A
 strict export fails when such an omission would leave a collection without its
 required source.
+
+Each collection README records its producer, license, and public source. The
+generated ZIP also contains `VALIDATION.md` with the Rashid command for the
+extracted catalog.
 
 The exporter rejects duplicate output paths after it normalizes workspace and
 layer names. It also applies these default limits:

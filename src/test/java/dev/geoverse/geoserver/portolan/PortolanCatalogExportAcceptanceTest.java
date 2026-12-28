@@ -74,10 +74,13 @@ public class PortolanCatalogExportAcceptanceTest {
     private static void assertCatalog(Path directory, boolean strict) throws IOException {
         PortolanCatalog root = PortolanCatalog.open(directory.resolve("catalog.json"), StacReaderBackend.LIGHTWEIGHT);
         assertEquals("geoserver", root.id());
-        assertEquals(1, root.collections().size());
+        assertEquals(2, root.collections().size());
         String collection = Files.readString(directory.resolve("public/roads/collection.json"));
         assertTrue(collection.contains("https://data.example/roads.parquet"));
         assertEquals(strict, collection.contains("schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"));
+        String imagery = Files.readString(directory.resolve("public/imagery/collection.json"));
+        assertTrue(imagery.contains("https://data.example/imagery.tif"));
+        assertEquals(strict, imagery.contains("schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"));
     }
 
     private static Path outputDirectory() throws IOException {
@@ -94,23 +97,36 @@ public class PortolanCatalogExportAcceptanceTest {
         WorkspaceInfo workspace = mock(WorkspaceInfo.class);
         when(workspace.getName()).thenReturn("public");
         Catalog catalog = mock(Catalog.class);
-        LayerInfo layer = layer();
+        LayerInfo roads = layer(
+                "roads",
+                "Road network",
+                "Published roads",
+                "https://data.example/roads.parquet",
+                new ReferencedEnvelope(-10, 10, -5, 5, null));
+        LayerInfo imagery = layer(
+                "imagery",
+                "Global imagery",
+                "Published imagery",
+                "https://data.example/imagery.tif",
+                new ReferencedEnvelope(
+                        -180.00000000000003, 180.00000000000003, -90.00000000000001, 90.00000000000001, null));
         when(catalog.getWorkspaceByName("public")).thenReturn(workspace);
-        when(catalog.getLayers()).thenReturn(List.of(layer));
+        when(catalog.getLayers()).thenReturn(List.of(roads, imagery));
         return catalog;
     }
 
-    private static LayerInfo layer() {
+    private static LayerInfo layer(
+            String name, String title, String description, String asset, ReferencedEnvelope bounds) {
         NamespaceInfo namespace = mock(NamespaceInfo.class);
         when(namespace.getPrefix()).thenReturn("public");
         ResourceInfo resource = mock(ResourceInfo.class);
-        when(resource.getName()).thenReturn("roads");
-        when(resource.getTitle()).thenReturn("Road network");
-        when(resource.getAbstract()).thenReturn("Published roads");
+        when(resource.getName()).thenReturn(name);
+        when(resource.getTitle()).thenReturn(title);
+        when(resource.getAbstract()).thenReturn(description);
         when(resource.getNamespace()).thenReturn(namespace);
-        when(resource.getLatLonBoundingBox()).thenReturn(new ReferencedEnvelope(-10, 10, -5, 5, null));
+        when(resource.getLatLonBoundingBox()).thenReturn(bounds);
         MetadataMap metadata = new MetadataMap();
-        metadata.put(PortolanProvisioner.METADATA_ASSET, "https://data.example/roads.parquet");
+        metadata.put(PortolanProvisioner.METADATA_ASSET, asset);
         when(resource.getMetadata()).thenReturn(metadata);
         LayerInfo layer = mock(LayerInfo.class);
         when(layer.getResource()).thenReturn(resource);

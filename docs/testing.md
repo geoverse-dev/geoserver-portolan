@@ -125,6 +125,10 @@ Validate the strict export with the pinned Rashid release:
 GEOSERVER_SRC=/path/to/geoserver make check-export-rashid
 ```
 
+The acceptance fixture covers GeoParquet, COG, WGS84 boundary normalization,
+WMS thumbnails, and collection provenance. Unit tests also verify that a
+PMTiles-only strict export fails with an actionable message.
+
 Generated ZIPs, extracted catalogs, and the Rashid JSON report stay under
 `target/catalog-export-check/`. Git ignores this directory. CI uploads the
 Rashid report as a temporary workflow artifact.

@@ -86,8 +86,49 @@ public class PortolanCatalogExporterTest {
         String collection = files.get("public/roads/collection.json");
         assertTrue(collection.contains("https://data.example/roads.parquet"));
         assertTrue(collection.contains("application/vnd.apache.parquet"));
+        assertTrue(collection.contains("\"thumbnail\""));
+        assertTrue(collection.contains("request=GetMap"));
         assertTrue(collection.contains("request=GetCapabilities"));
+        assertTrue(files.get("public/roads/README.md").contains("License: CC-BY-4.0"));
+        assertTrue(files.get("public/roads/README.md").contains("Source:"));
         assertTrue(result.warnings().isEmpty());
+    }
+
+    @Test
+    public void strictExportClampsFloatingPointNoiseAtWgs84Limits() throws Exception {
+        Catalog catalog = catalog(
+                "public",
+                layer(
+                        "public",
+                        "world",
+                        "https://data.example/world.parquet",
+                        new ReferencedEnvelope(
+                                -180.00000000000003, 180.00000000000003, -90.00000000000001, 90.00000000000001, null)));
+
+        String collection = unzip(new PortolanCatalogExporter(catalog)
+                        .export(request(PortolanExportMode.PORTOLAN_0_3_0, true))
+                        .content())
+                .get("public/world/collection.json");
+
+        JsonNode bbox = JSON.readTree(collection).at("/extent/spatial/bbox/0");
+        assertEquals(-180.0, bbox.get(0).asDouble(), 0.0);
+        assertEquals(-90.0, bbox.get(1).asDouble(), 0.0);
+        assertEquals(180.0, bbox.get(2).asDouble(), 0.0);
+        assertEquals(90.0, bbox.get(3).asDouble(), 0.0);
+    }
+
+    @Test
+    public void strictExportRejectsPmtilesWithoutPrimaryDataAndStyle() {
+        Catalog catalog = catalog("public", layer("public", "tiles", "https://data.example/tiles.pmtiles"));
+
+        IllegalArgumentException failure =
+                assertThrows(IllegalArgumentException.class, () -> new PortolanCatalogExporter(catalog)
+                        .export(request(PortolanExportMode.PORTOLAN_0_3_0, true)));
+
+        assertTrue(failure.getMessage().contains("public:tiles"));
+        assertTrue(failure.getMessage().contains("PMTiles"));
+        assertTrue(failure.getMessage().contains("GeoParquet"));
+        assertTrue(failure.getMessage().contains("STAC"));
     }
 
     @Test
@@ -260,6 +301,10 @@ public class PortolanCatalogExporterTest {
     }
 
     private static LayerInfo layer(String workspace, String name, String asset) {
+        return layer(workspace, name, asset, new ReferencedEnvelope(-10, 10, -5, 5, null));
+    }
+
+    private static LayerInfo layer(String workspace, String name, String asset, ReferencedEnvelope bounds) {
         NamespaceInfo namespace = mock(NamespaceInfo.class);
         when(namespace.getPrefix()).thenReturn(workspace);
         ResourceInfo resource = mock(ResourceInfo.class);
@@ -267,7 +312,7 @@ public class PortolanCatalogExporterTest {
         when(resource.getTitle()).thenReturn("Road network");
         when(resource.getAbstract()).thenReturn("Published roads");
         when(resource.getNamespace()).thenReturn(namespace);
-        when(resource.getLatLonBoundingBox()).thenReturn(new ReferencedEnvelope(-10, 10, -5, 5, null));
+        when(resource.getLatLonBoundingBox()).thenReturn(bounds);
         MetadataMap metadata = new MetadataMap();
         if (asset != null) {
             metadata.put(PortolanProvisioner.METADATA_ASSET, asset);
