@@ -32,7 +32,9 @@ public record PortolanExportRequest(
         }
         if (mode == PortolanExportMode.PORTOLAN_0_3_0
                 && (producer == null || producer.isBlank() || license == null || license.isBlank())) {
-            throw new IllegalArgumentException("Strict Portolan export requires a producer and an SPDX license.");
+            throw new IllegalArgumentException(
+                    "Portolan 0.3.0 export requires a producer name and a data license identifier. "
+                            + "Enter values such as 'Example mapping agency' and 'CC-BY-4.0'.");
         }
     }
 

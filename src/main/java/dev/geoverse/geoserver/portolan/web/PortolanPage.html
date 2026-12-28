@@ -212,8 +212,8 @@
                 <label><span>Export contract</span><select wicket:id="exportMode"></select></label>
                 <p><strong>PORTOLAN_0_3_0</strong> requires a public Portolan-compatible source for every layer. <strong>STAC</strong> permits service-only WMS and WFS access.</p>
                 <label><span>Public GeoServer URL</span><input wicket:id="exportBaseUrl" type="text" placeholder="https://geo.example.org/geoserver/" /></label>
-                <label><span>Producer</span><input wicket:id="exportProducer" type="text" placeholder="Organization that produces the data" /></label>
-                <label><span>SPDX license</span><input wicket:id="exportLicense" type="text" placeholder="CC-BY-4.0" /></label>
+                <label><span>Producer</span><input wicket:id="exportProducer" type="text" placeholder="Example mapping agency" /><small>Required for Portolan 0.3.0. Enter the organization responsible for producing or publishing the selected data.</small></label>
+                <label><span>SPDX license</span><input wicket:id="exportLicense" type="text" placeholder="CC-BY-4.0" /><small>Required for Portolan 0.3.0. Enter the license identifier declared for the data, such as CC-BY-4.0, ODbL-1.0, or proprietary.</small></label>
                 <label class="portolan-checkbox"><input wicket:id="exportWms" type="checkbox" /><span><strong>Include WMS</strong><small>Add visual access and service discovery URLs.</small></span></label>
                 <label class="portolan-checkbox"><input wicket:id="exportWfs" type="checkbox" /><span><strong>Include WFS</strong><small>Add GeoJSON feature access and service discovery URLs.</small></span></label>
                 <label class="portolan-checkbox"><input wicket:id="exportSources" type="checkbox" /><span><strong>Include public sources</strong><small>Only HTTPS sources without embedded credentials are exported.</small></span></label>

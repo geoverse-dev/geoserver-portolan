@@ -166,7 +166,16 @@ public class PortolanPage extends GeoServerSecuredPage {
         form.add(new CheckBox("exportSources", exportSources));
         form.add(new TextField<>("exportProducer", exportProducer));
         form.add(new TextField<>("exportLicense", exportLicense));
-        form.add(new Label("exportMessage", exportMessage));
+        Label exportMessageLabel = new Label("exportMessage", exportMessage) {
+            @Override
+            protected void onConfigure() {
+                super.onConfigure();
+                setVisible(exportMessage.getObject() != null
+                        && !exportMessage.getObject().isBlank());
+            }
+        };
+        exportMessageLabel.setOutputMarkupPlaceholderTag(true);
+        form.add(exportMessageLabel);
         form.add(new ListView<>("exportWorkspaces", exportWorkspaces) {
             @Override
             protected void populateItem(ListItem<String> item) {

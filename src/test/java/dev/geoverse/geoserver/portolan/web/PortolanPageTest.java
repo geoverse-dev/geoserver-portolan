@@ -431,6 +431,7 @@ public class PortolanPageTest extends GeoServerWicketTestSupport {
                 new PortolanStyleReadiness(List::of));
         assertEquals(ComponentAuthorizer.ADMIN, page.authorizer());
         tester.startPage(page);
+        tester.assertInvisible("form:exportMessage");
         tester.assertEnabled("form:plan");
         tester.assertDisabled("form:provision");
         tester.assertDisabled("form:importDefaultStyles");
