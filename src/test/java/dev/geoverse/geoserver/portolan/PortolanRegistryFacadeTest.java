@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.geoverse.portolan.PortolanRegistry;
+import dev.geoverse.portolan.RegistryCatalogEntry;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -18,8 +20,6 @@ import org.geoserver.catalog.impl.CatalogImpl;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import dev.geoverse.portolan.PortolanRegistry;
-import dev.geoverse.portolan.RegistryCatalogEntry;
 
 public class PortolanRegistryFacadeTest {
     @Rule

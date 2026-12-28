@@ -1,5 +1,7 @@
 package dev.geoverse.geoserver.portolan;
 
+import dev.geoverse.portolan.PortolanRegistry;
+import dev.geoverse.portolan.RegistryCatalogEntry;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -7,8 +9,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import org.geoserver.catalog.Catalog;
-import dev.geoverse.portolan.PortolanRegistry;
-import dev.geoverse.portolan.RegistryCatalogEntry;
 
 /** Registry workflow used by the GeoServer Web UI. */
 public final class PortolanRegistryFacade {

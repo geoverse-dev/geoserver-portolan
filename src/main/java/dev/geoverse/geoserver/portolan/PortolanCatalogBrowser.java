@@ -1,12 +1,12 @@
 package dev.geoverse.geoserver.portolan;
 
+import dev.geoverse.portolan.PortolanAsset;
+import dev.geoverse.portolan.PortolanCatalog;
+import dev.geoverse.portolan.StacReaderBackend;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import dev.geoverse.portolan.PortolanAsset;
-import dev.geoverse.portolan.PortolanCatalog;
-import dev.geoverse.portolan.StacReaderBackend;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 

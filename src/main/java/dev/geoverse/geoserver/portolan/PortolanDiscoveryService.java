@@ -1,5 +1,7 @@
 package dev.geoverse.geoserver.portolan;
 
+import dev.geoverse.portolan.PortolanRegistry;
+import dev.geoverse.portolan.RegistryCatalogEntry;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -7,8 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import dev.geoverse.portolan.PortolanRegistry;
-import dev.geoverse.portolan.RegistryCatalogEntry;
 
 /** Common discovery API for registry exports and direct Portolan/STAC catalogs. */
 public final class PortolanDiscoveryService {

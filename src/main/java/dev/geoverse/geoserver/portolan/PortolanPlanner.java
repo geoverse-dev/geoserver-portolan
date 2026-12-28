@@ -1,5 +1,10 @@
 package dev.geoverse.geoserver.portolan;
 
+import dev.geoverse.portolan.AssetFormat;
+import dev.geoverse.portolan.PortolanAsset;
+import dev.geoverse.portolan.PortolanCatalog;
+import dev.geoverse.portolan.PortolanCollection;
+import dev.geoverse.portolan.StacReaderBackend;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -10,11 +15,6 @@ import java.util.logging.Logger;
 import org.geoserver.catalog.Catalog;
 import org.geoserver.catalog.StoreInfo;
 import org.geotools.util.logging.Logging;
-import dev.geoverse.portolan.AssetFormat;
-import dev.geoverse.portolan.PortolanAsset;
-import dev.geoverse.portolan.PortolanCatalog;
-import dev.geoverse.portolan.PortolanCollection;
-import dev.geoverse.portolan.StacReaderBackend;
 import tools.jackson.databind.JsonNode;
 
 /** Builds a GeoServer publication plan from a Portolan catalog. */
