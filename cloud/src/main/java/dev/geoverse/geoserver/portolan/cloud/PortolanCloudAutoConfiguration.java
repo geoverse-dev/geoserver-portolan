@@ -14,6 +14,6 @@ import org.springframework.context.annotation.ImportResource;
             "dev.geoverse.geoserver.portolan.web.PortolanPage"
         })
 @ConditionalOnProperty(
-        name = "geoserver.service.webui.enabled", havingValue = "true", matchIfMissing = false)
+        name = "geoserver.services", havingValue = "webui", matchIfMissing = false)
 @ImportResource("classpath:/dev/geoverse/geoserver/portolan/applicationContext.xml")
 public class PortolanCloudAutoConfiguration {}

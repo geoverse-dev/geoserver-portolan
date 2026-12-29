@@ -1,6 +1,7 @@
 package dev.geoverse.geoserver.portolan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.CoverageInfo;
+import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.MetadataMap;
 import org.geoserver.catalog.NamespaceInfo;
@@ -80,6 +83,8 @@ public class PortolanCatalogExportAcceptanceTest {
         assertEquals(strict, collection.contains("schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"));
         String imagery = Files.readString(directory.resolve("public/imagery/collection.json"));
         assertTrue(imagery.contains("https://data.example/imagery.tif"));
+        assertFalse(imagery.contains("/wfs"));
+        assertEquals(!strict, collection.contains("request=GetFeature"));
         assertEquals(strict, imagery.contains("schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"));
     }
 
@@ -102,24 +107,31 @@ public class PortolanCatalogExportAcceptanceTest {
                 "Road network",
                 "Published roads",
                 "https://data.example/roads.parquet",
-                new ReferencedEnvelope(-10, 10, -5, 5, null));
+                new ReferencedEnvelope(-10, 10, -5, 5, null),
+                FeatureTypeInfo.class);
         LayerInfo imagery = layer(
                 "imagery",
                 "Global imagery",
                 "Published imagery",
                 "https://data.example/imagery.tif",
                 new ReferencedEnvelope(
-                        -180.00000000000003, 180.00000000000003, -90.00000000000001, 90.00000000000001, null));
+                        -180.00000000000003, 180.00000000000003, -90.00000000000001, 90.00000000000001, null),
+                CoverageInfo.class);
         when(catalog.getWorkspaceByName("public")).thenReturn(workspace);
         when(catalog.getLayers()).thenReturn(List.of(roads, imagery));
         return catalog;
     }
 
     private static LayerInfo layer(
-            String name, String title, String description, String asset, ReferencedEnvelope bounds) {
+            String name,
+            String title,
+            String description,
+            String asset,
+            ReferencedEnvelope bounds,
+            Class<? extends ResourceInfo> resourceType) {
         NamespaceInfo namespace = mock(NamespaceInfo.class);
         when(namespace.getPrefix()).thenReturn("public");
-        ResourceInfo resource = mock(ResourceInfo.class);
+        ResourceInfo resource = mock(resourceType);
         when(resource.getName()).thenReturn(name);
         when(resource.getTitle()).thenReturn(title);
         when(resource.getAbstract()).thenReturn(description);

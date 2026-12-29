@@ -15,7 +15,7 @@ This installation follows the GeoServer Cloud
 The adapter registers `dev.geoverse.geoserver.portolan` through Spring Boot
 auto-configuration. It activates only when the GeoServer Web UI and the core
 Portolan module are present. It also requires
-`geoserver.service.webui.enabled=true`.
+`geoserver.services=webui`.
 
 ## Choose the Cloud distribution
 
@@ -118,14 +118,14 @@ docker compose \
 ```
 
 The `portolan-libs-init` service removes older Portolan JARs from its volume.
-It also removes Tileverse JARs left by older versions of this example. It then
-installs only the M2 S3 and GCS providers required by `gt-pmtiles` in the
-current GeoServer Cloud snapshot. The image continues to provide
-`tileverse-storage-core` and the other shared libraries required by Parquetry.
-Compose waits for the init service before it starts the GeoServer services.
+It also removes Tileverse JARs left by older versions of this example. The
+GeoServer Cloud images provide the matching Tileverse runtime and storage
+providers for their GeoParquet, COG, and PMTiles extensions. Compose waits for
+the init service before it starts the GeoServer services.
 
-Do not add `tileverse-storage-core` to `/opt/additional_libs`. Its M2
-`RangeReader` API is not compatible with the Parquetry version in these images.
+Do not add Tileverse JARs to `/opt/additional_libs`. Mixing a provider from one
+Tileverse release with the storage core from another can prevent PMTiles from
+loading.
 
 Use the same override on every start. Omitting it creates a different Compose
 model and leaves the Web UI without the named volume.

@@ -8,16 +8,16 @@ Install the released `portolan-java` artifact before you test the module when
 GitHub Packages is not configured:
 
 ```bash
-gh release download v1.0.0-RC6 --repo geoverse-dev/portolan-java \
-  --pattern 'portolan-java-1.0.0-RC6.jar' \
-  --pattern 'portolan-java-1.0.0-RC6.pom' \
-  --dir /tmp/portolan-java-1.0.0-RC6
+gh release download v1.0.0 --repo geoverse-dev/portolan-java \
+  --pattern 'portolan-java-1.0.0.jar' \
+  --pattern 'portolan-java-1.0.0.pom' \
+  --dir /tmp/portolan-java-1.0.0
 mvn install:install-file \
-  -Dfile=/tmp/portolan-java-1.0.0-RC6/portolan-java-1.0.0-RC6.jar \
-  -DpomFile=/tmp/portolan-java-1.0.0-RC6/portolan-java-1.0.0-RC6.pom
+  -Dfile=/tmp/portolan-java-1.0.0/portolan-java-1.0.0.jar \
+  -DpomFile=/tmp/portolan-java-1.0.0/portolan-java-1.0.0.pom
 ```
 
-The module pins the released Java 17 core `dev.geoverse.portolan:portolan-java:1.0.0-RC6`
+The module pins the released Java 17 core `dev.geoverse.portolan:portolan-java:1.0.0`
 and explicitly selects its lightweight STAC reader. The optional Java 25
 Parquetry reader is not part of the GeoServer extension runtime.
 

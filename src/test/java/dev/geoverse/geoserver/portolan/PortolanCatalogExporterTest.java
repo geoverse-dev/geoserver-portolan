@@ -17,6 +17,8 @@ import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.CoverageInfo;
+import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.MetadataMap;
 import org.geoserver.catalog.NamespaceInfo;
@@ -59,6 +61,33 @@ public class PortolanCatalogExporterTest {
         assertTrue(collection.contains("request=GetMap"));
         assertFalse(collection.contains("schemas.portolan-sdi.org"));
         assertTrue(result.warnings().isEmpty());
+    }
+
+    @Test
+    public void exportsWfsOnlyForVectorLayersInMixedWorkspace() throws Exception {
+        LayerInfo roads = layer("public", "roads", "https://data.example/roads.parquet");
+        LayerInfo imagery = layer(
+                "public",
+                "imagery",
+                "https://data.example/imagery.tif",
+                new ReferencedEnvelope(-10, 10, -5, 5, null),
+                mock(CoverageInfo.class));
+        Catalog catalog = catalog("public", roads, imagery);
+
+        Map<String, String> files = unzip(new PortolanCatalogExporter(catalog)
+                .export(request(PortolanExportMode.STAC, true))
+                .content());
+
+        JsonNode vector = JSON.readTree(files.get("public/roads/collection.json"));
+        assertTrue(vector.path("assets").has("wfs"));
+        assertTrue(vector.at("/assets/wfs/href").asText().contains("request=GetFeature"));
+        assertTrue(files.get("public/roads/collection.json").contains("GeoServer WFS"));
+
+        JsonNode raster = JSON.readTree(files.get("public/imagery/collection.json"));
+        assertFalse(raster.path("assets").has("wfs"));
+        assertFalse(files.get("public/imagery/collection.json").contains("/wfs"));
+        assertTrue(raster.at("/assets/wms/href").asText().contains("request=GetMap"));
+        assertEquals("https://data.example/imagery.tif", raster.at("/assets/source/href").asText());
     }
 
     @Test
@@ -305,9 +334,13 @@ public class PortolanCatalogExporterTest {
     }
 
     private static LayerInfo layer(String workspace, String name, String asset, ReferencedEnvelope bounds) {
+        return layer(workspace, name, asset, bounds, mock(FeatureTypeInfo.class));
+    }
+
+    private static LayerInfo layer(
+            String workspace, String name, String asset, ReferencedEnvelope bounds, ResourceInfo resource) {
         NamespaceInfo namespace = mock(NamespaceInfo.class);
         when(namespace.getPrefix()).thenReturn(workspace);
-        ResourceInfo resource = mock(ResourceInfo.class);
         when(resource.getName()).thenReturn(name);
         when(resource.getTitle()).thenReturn("Road network");
         when(resource.getAbstract()).thenReturn("Published roads");

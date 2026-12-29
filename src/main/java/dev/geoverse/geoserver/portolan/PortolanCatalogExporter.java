@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.geoserver.catalog.Catalog;
+import org.geoserver.catalog.FeatureTypeInfo;
 import org.geoserver.catalog.LayerInfo;
 import org.geoserver.catalog.ResourceInfo;
 import org.geoserver.catalog.WorkspaceInfo;
@@ -137,9 +138,11 @@ public final class PortolanCatalogExporter {
             collection.set("providers", JSON.createArrayNode().add(provider));
         }
         collection.set("extent", extent(resource.getLatLonBoundingBox()));
-        collection.set("links", serviceLinks(request, workspace));
+        collection.set("links", serviceLinks(request, workspace, resource));
         ObjectNode assets = JSON.createObjectNode();
-        if (request.mode() == PortolanExportMode.STAC && request.includeWfs()) {
+        if (request.mode() == PortolanExportMode.STAC
+                && request.includeWfs()
+                && resource instanceof FeatureTypeInfo) {
             assets.set(
                     "wfs",
                     describedAsset(
@@ -257,9 +260,10 @@ public final class PortolanCatalogExporter {
         return extent;
     }
 
-    private static ArrayNode serviceLinks(PortolanExportRequest request, String workspace) {
+    private static ArrayNode serviceLinks(
+            PortolanExportRequest request, String workspace, ResourceInfo resource) {
         ArrayNode links = JSON.createArrayNode();
-        if (request.includeWfs()) {
+        if (request.includeWfs() && resource instanceof FeatureTypeInfo) {
             links.add(link(
                     "service",
                     endpoint(request.publicBaseUrl(), workspace, "wfs")

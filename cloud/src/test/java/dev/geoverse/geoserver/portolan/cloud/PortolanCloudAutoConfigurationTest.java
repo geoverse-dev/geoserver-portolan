@@ -37,8 +37,8 @@ class PortolanCloudAutoConfigurationTest {
                         "org.geoserver.web.GeoServerApplication",
                         "dev.geoverse.geoserver.portolan.web.PortolanPage");
         assertThat(type.getAnnotation(ConditionalOnProperty.class).name())
-                .containsExactly("geoserver.service.webui.enabled");
-        assertThat(type.getAnnotation(ConditionalOnProperty.class).havingValue()).isEqualTo("true");
+                .containsExactly("geoserver.services");
+        assertThat(type.getAnnotation(ConditionalOnProperty.class).havingValue()).isEqualTo("webui");
         assertThat(type.getAnnotation(ConditionalOnProperty.class).matchIfMissing()).isFalse();
         assertThat(type.getAnnotation(ImportResource.class).value())
                 .containsExactly("classpath:/dev/geoverse/geoserver/portolan/applicationContext.xml");

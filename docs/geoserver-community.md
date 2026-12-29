@@ -49,7 +49,7 @@ The module depends on:
 ```xml
 <groupId>dev.geoverse.portolan</groupId>
 <artifactId>portolan-java</artifactId>
-<version>1.0.0-RC6</version>
+<version>1.0.0</version>
 ```
 
 Install the released JAR locally before building GeoServer if GitHub Packages is
@@ -57,12 +57,12 @@ not configured in your Maven settings. Install the release asset with explicit
 release coordinates:
 
 ```bash
-gh release download v1.0.0-RC6 \
+gh release download v1.0.0 \
   --repo geoverse-dev/portolan-java \
-  --pattern 'portolan-java-1.0.0-RC6.jar' \
-  --pattern 'portolan-java-1.0.0-RC6.pom' \
-  --dir /tmp/portolan-java-1.0.0-RC6
+  --pattern 'portolan-java-1.0.0.jar' \
+  --pattern 'portolan-java-1.0.0.pom' \
+  --dir /tmp/portolan-java-1.0.0
 mvn install:install-file \
-  -Dfile=/tmp/portolan-java-1.0.0-RC6/portolan-java-1.0.0-RC6.jar \
-  -DpomFile=/tmp/portolan-java-1.0.0-RC6/portolan-java-1.0.0-RC6.pom
+  -Dfile=/tmp/portolan-java-1.0.0/portolan-java-1.0.0.jar \
+  -DpomFile=/tmp/portolan-java-1.0.0/portolan-java-1.0.0.pom
 ```

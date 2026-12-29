@@ -13,7 +13,7 @@
   <url>https://github.com/geoverse-dev/geoserver-portolan</url>
 
   <properties>
-    <revision>0.6.0-SNAPSHOT</revision>
+    <revision>0.6.0</revision>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring-boot.version>4.1.1</spring-boot.version>

@@ -8,7 +8,9 @@ server-side page are available only to GeoServer administrators.
 The **Export catalog** tab creates one static ZIP from selected workspaces. A
 strict export uses Portolan 0.3.0 and requires every exported layer to retain a
 public Portolan-compatible source asset. A STAC export can use WMS and WFS
-service assets without exposing the original datastore location.
+service assets without exposing the original datastore location. WFS assets
+and discovery links are included only for vector layers. Raster layers retain
+their WMS access and any included public source.
 
 Strict export supports a public GeoParquet or COG primary asset. It uses the
 layer's WMS rendering as the required thumbnail, so **Include WMS** must remain

@@ -145,7 +145,14 @@ if grep -Eq "$provided_pattern" <<< "$full_entries"; then
   exit 1
 fi
 
-sha256sum "$slim_zip" "$full_zip" "$cloud_zip"
+(
+  cd "$output_dir"
+  sha256sum \
+    "$(basename "$slim_zip")" \
+    "$(basename "$full_zip")" \
+    "$(basename "$cloud_zip")" > SHA256SUMS
+  cat SHA256SUMS
+)
 unzip -l "$slim_zip"
 unzip -l "$full_zip"
 unzip -l "$cloud_zip"
